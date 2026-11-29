@@ -21,7 +21,7 @@
     [
       "@semantic-release/exec",
       {
-        "publishCmd": "npm publish --provenance --access=public && cd lib/wtx-react && npm publish --provenance --access=public"
+        "publishCmd": "cd lib/wtx-react && npm publish --provenance --access=public"
       }
     ],
     [

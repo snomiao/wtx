@@ -1,23 +1,51 @@
 name: Release
 
+# A release is decided by semantic-release from the commits on main, built for
+# every platform, install-tested, and only then tagged and published:
+#
+#   plan     the checks the release always ran (type-check, pack dry-run),
+#            then: which version would this commit release? (nothing written)
+#   build    rust-npm-release.yml at that version: Rust `wtx` for six
+#            platforms, the parity proof against wtx.mjs, packed with the
+#            TypeScript and installed with bun and npm on Linux, macOS, Windows
+#   release  semantic-release: CHANGELOG.md and the release commit, git tag,
+#            GitHub release, and @snomiao/wtx-react to npm. Not @snomiao/wtx.
+#   publish  npm: the platform builds, then @snomiao/wtx, as packed by build
+#   verify   install @snomiao/wtx from npm on every OS and run it
+#
+# Nothing is tagged or published unless build passed. `rehearse` runs plan and
+# build only. If publish or verify fails, "Re-run failed jobs" finishes the
+# same version; publishing a version twice is harmless.
+#
+# The build pipeline lives in https://github.com/snomiao/rustify. npm trusted
+# publishing is configured for this file, for @snomiao/wtx and
+# @snomiao/wtx-react; the platform builds are versions of @snomiao/wtx.
+
 on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      rehearse:
+        description: "Build, pack and install-test on every platform, but tag and publish nothing"
+        type: boolean
+        default: false
 
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
 permissions:
-  contents: write
-  issues: write
-  pull-requests: write
-  id-token: write
+  contents: read
 
 jobs:
-  release:
+  plan:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # semantic-release checks that it could push
+    outputs:
+      version: ${{ steps.next.outputs.version }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -49,8 +77,116 @@ jobs:
         run: bun pm pack --dry-run
         working-directory: lib/wtx-react
 
+      # semantic-release logs "The next release version is 1.2.3" (or "There
+      # is no previous release, the next release version is 1.0.0") on a line
+      # of its own scope; with nothing to release it logs neither. Its
+      # plugins' lines ("[semantic-release] [@semantic-release/commit-analyzer]
+      # › ℹ  Analyzing commit: ...") and the release notes after it repeat
+      # commit messages, so only that line, the last of its kind, is taken.
+      - name: Next version (dry run)
+        id: next
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          bunx semantic-release --dry-run | tee semantic-release.log
+          version="$(sed -E 's/\x1b\[[0-9;]*m//g' semantic-release.log \
+            | sed -nE 's/^\[[^]]*\] \[semantic-release\] [^[]*(The|There is no previous release, the) next release version is ([0-9]+\.[0-9]+\.[0-9]+[0-9A-Za-z.+-]*)$/\2/p' \
+            | tail -n 1)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Next version: ${version:-none, nothing to release}"
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.version != '' || inputs.rehearse
+    uses: ./.github/workflows/rust-npm-release.yml
+    with:
+      version: ${{ needs.plan.outputs.version || format('0.0.0-rehearsal.{0}', github.run_number) }}
+
+  release:
+    needs: [plan, build]
+    if: needs.plan.outputs.version != '' && !inputs.rehearse
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # release commit, tag, GitHub release
+      issues: write # semantic-release comments
+      pull-requests: write # semantic-release comments
+      id-token: write # npm trusted publishing + provenance for @snomiao/wtx-react
+    outputs:
+      version: ${{ steps.released.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      # Writes CHANGELOG.md and the versions, commits them, tags, writes the
+      # GitHub release and publishes @snomiao/wtx-react (.releaserc.json). It
+      # no longer publishes @snomiao/wtx: the publish job does, as packed.
       - name: Release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NPM_CONFIG_PROVENANCE: 'true'
         run: bunx semantic-release
+
+      # The tag is on the release commit @semantic-release/git made on top of
+      # the commit that was built. On a re-run of this job semantic-release
+      # finds main ahead and does nothing, and the tag from the first run
+      # still says what was released.
+      - name: Confirm the release
+        id: released
+        shell: bash
+        env:
+          PLANNED: ${{ needs.plan.outputs.version }}
+        run: |
+          tagged="$(git rev-parse -q --verify "refs/tags/v$PLANNED^{commit}" || true)"
+          parent="$(if [ -n "$tagged" ]; then git rev-parse -q --verify "$tagged^" || true; fi)"
+          if [ -n "$tagged" ] && { [ "$tagged" = "$GITHUB_SHA" ] || [ "$parent" = "$GITHUB_SHA" ]; }; then
+            echo "version=$PLANNED" >> "$GITHUB_OUTPUT"
+            echo "Released v$PLANNED"
+          elif [ -n "$tagged" ] || [ -n "$(git tag --points-at HEAD)" ]; then
+            echo "::error::built v$PLANNED from $GITHUB_SHA, but v$PLANNED is ${tagged:-not a tag} and HEAD is tagged '$(git tag --points-at HEAD | paste -sd' ' -)'"
+            exit 1
+          else
+            # main moved on while this run was building; the newer run releases.
+            echo "::notice::no release from this commit"
+          fi
+
+  publish:
+    needs: [build, release]
+    if: needs.release.outputs.version != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write # OIDC: npm trusted publishing + provenance
+    steps:
+      # The platform builds first, the package users install last.
+      - uses: snomiao/rustify/actions/publish@releases/v1
+
+  # The same commands as the smoke test in rust-npm-release.yml; keep the two
+  # in step.
+  verify:
+    needs: [build, publish]
+    uses: snomiao/rustify/.github/workflows/rust-npm-verify.yml@releases/v1
+    with:
+      smoke: "[1] wtx"
+      smoke-expect: is out of range
+      smoke-env: |
+        TERMINAL_WS_PORT=99999
+        TERMINAL_WS_HOST=192.0.2.1
+      smoke-extra: |
+        [1] [handback] wtx => is out of range !> listening
+        [1] [handback] wtx --version => is out of range !> listening
