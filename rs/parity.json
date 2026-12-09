@@ -304,7 +304,7 @@
    "name": "create: no body runs $SHELL in the server's directory",
    "args": [],
    "env": {
-    "PARITY_STEPS": "[{\"http\":\"POST /sessions/sh\"},{\"wait\":\"sh\",\"contains\":\"fake shell\"},{\"http\":\"GET /sessions/sh/buffer\"},{\"http\":\"GET /sessions\"}]",
+    "PARITY_STEPS": "[{\"http\":\"POST /sessions/sh\"},{\"wait\":\"sh\",\"contains\":\"\\r\\n\"},{\"http\":\"GET /sessions/sh/buffer\"},{\"http\":\"GET /sessions\"}]",
     "SHELL": "<ROOT>/fake-shell"
    },
    "setup": [
@@ -319,7 +319,7 @@
    "name": "create: a body that is not JSON counts as none",
    "args": [],
    "env": {
-    "PARITY_STEPS": "[{\"http\":\"POST /sessions/sh\",\"body\":\"hello\"},{\"wait\":\"sh\",\"contains\":\"fake shell\"},{\"http\":\"GET /sessions\"}]",
+    "PARITY_STEPS": "[{\"http\":\"POST /sessions/sh\",\"body\":\"hello\"},{\"wait\":\"sh\",\"contains\":\"\\r\\n\"},{\"http\":\"GET /sessions\"}]",
     "SHELL": "<ROOT>/fake-shell"
    },
    "setup": [
@@ -334,7 +334,7 @@
    "name": "create: an empty cmd, or one that is not a list, runs $SHELL",
    "args": [],
    "env": {
-    "PARITY_STEPS": "[{\"http\":\"POST /sessions/a\",\"body\":{\"cmd\":[]}},{\"http\":\"POST /sessions/b\",\"body\":{\"cmd\":\"ls\"}},{\"http\":\"POST /sessions/c\",\"body\":[]},{\"http\":\"POST /sessions/d\",\"body\":7},{\"wait\":\"a\",\"contains\":\"fake shell\"},{\"wait\":\"b\",\"contains\":\"fake shell\"},{\"wait\":\"c\",\"contains\":\"fake shell\"},{\"wait\":\"d\",\"contains\":\"fake shell\"},{\"http\":\"GET /sessions\"}]",
+    "PARITY_STEPS": "[{\"http\":\"POST /sessions/a\",\"body\":{\"cmd\":[]}},{\"http\":\"POST /sessions/b\",\"body\":{\"cmd\":\"ls\"}},{\"http\":\"POST /sessions/c\",\"body\":[]},{\"http\":\"POST /sessions/d\",\"body\":7},{\"wait\":\"a\",\"contains\":\"\\r\\n\"},{\"wait\":\"b\",\"contains\":\"\\r\\n\"},{\"wait\":\"c\",\"contains\":\"\\r\\n\"},{\"wait\":\"d\",\"contains\":\"\\r\\n\"},{\"http\":\"GET /sessions\"}]",
     "SHELL": "<ROOT>/fake-shell"
    },
    "setup": [
@@ -361,7 +361,7 @@
    "name": "create: a body of null takes the defaults",
    "args": [],
    "env": {
-    "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":\"null\"},{\"wait\":\"k\",\"contains\":\"fake shell\"},{\"http\":\"GET /sessions\"}]",
+    "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":\"null\"},{\"wait\":\"k\",\"contains\":\"\\r\\n\"},{\"http\":\"GET /sessions\"}]",
     "SHELL": "<ROOT>/fake-shell"
    },
    "setup": [

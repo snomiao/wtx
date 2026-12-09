@@ -90,6 +90,9 @@ const create = (key, js, extra = {}) => ({ http: `POST /sessions/${key}`, body: 
 const wait = (key, text) => ({ wait: key, contains: text });
 /** A script that prints `js`, a JavaScript string literal's content (`hello\\n` prints a line). */
 const say = (js) => `process.stdout.write("${js}")`;
+/** The end of the fake shell's first line (`fake shell in <dir>`): a buffer read or a list
+ *  (bufferBytes) after it holds the whole line, which a PTY may hand over in two reads. */
+const SHELL_LINE = "\r\n";
 /** A script that prints nothing, for sessions whose output does not matter. */
 const QUIET = "void 0";
 
@@ -186,21 +189,21 @@ add("create: replacing a session kills the old one", [
   { http: "GET /sessions/k/buffer" },
   LIST,
 ]);
-add("create: no body runs $SHELL in the server's directory", [{ http: "POST /sessions/sh" }, wait("sh", "fake shell"), { http: "GET /sessions/sh/buffer" }, LIST], { shell: true, skip: { win32: "$SHELL is a #! script, which Windows does not start" } });
-add("create: a body that is not JSON counts as none", [{ http: "POST /sessions/sh", body: "hello" }, wait("sh", "fake shell"), LIST], { shell: true, skip: { win32: "$SHELL is a #! script, which Windows does not start" } });
+add("create: no body runs $SHELL in the server's directory", [{ http: "POST /sessions/sh" }, wait("sh", SHELL_LINE), { http: "GET /sessions/sh/buffer" }, LIST], { shell: true, skip: { win32: "$SHELL is a #! script, which Windows does not start" } });
+add("create: a body that is not JSON counts as none", [{ http: "POST /sessions/sh", body: "hello" }, wait("sh", SHELL_LINE), LIST], { shell: true, skip: { win32: "$SHELL is a #! script, which Windows does not start" } });
 add("create: an empty cmd, or one that is not a list, runs $SHELL", [
   { http: "POST /sessions/a", body: { cmd: [] } },
   { http: "POST /sessions/b", body: { cmd: "ls" } },
   { http: "POST /sessions/c", body: [] },
   { http: "POST /sessions/d", body: 7 },
-  wait("a", "fake shell"),
-  wait("b", "fake shell"),
-  wait("c", "fake shell"),
-  wait("d", "fake shell"),
+  wait("a", SHELL_LINE),
+  wait("b", SHELL_LINE),
+  wait("c", SHELL_LINE),
+  wait("d", SHELL_LINE),
   LIST,
 ], { shell: true, skip: { win32: "$SHELL is a #! script, which Windows does not start" } });
 add("create: without SHELL it runs bash", [{ http: "POST /sessions/b" }], { env: { SHELL: null }, skip: { win32: "there is no bash on PATH for bun-pty on Windows" } });
-add("create: a body of null takes the defaults", [{ http: "POST /sessions/k", body: "null" }, wait("k", "fake shell"), LIST], { shell: true, skip: { win32: "$SHELL is a #! script, which Windows does not start" } });
+add("create: a body of null takes the defaults", [{ http: "POST /sessions/k", body: "null" }, wait("k", SHELL_LINE), LIST], { shell: true, skip: { win32: "$SHELL is a #! script, which Windows does not start" } });
 add("create: a command that does not exist answers 500", [{ http: "POST /sessions/k", body: { cmd: ["<ROOT>/no-such-program"] } }, LIST]);
 add("create: cols and rows are clamped to 10 and 2", [create("k", QUIET, { cols: 3, rows: 1 }), LIST]);
 add("create: cols and rows as given", [create("k", "process.stdout.write(process.stdout.columns + 'x' + process.stdout.rows + '\\n')", { cols: 132, rows: 43 }), wait("k", "\r\n"), { http: "GET /sessions/k/buffer" }, LIST]);
