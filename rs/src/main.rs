@@ -16,52 +16,71 @@ fn native() -> bool {
     std::env::var_os("WTX_NO_NATIVE").is_none()
 }
 
-fn main() {
-    // wtx is one long-running server and reads no arguments: every command
-    // line starts it. Once it listens, a request can no longer be handed
-    // back, so the binary can only take an invocation whose every request it
-    // would answer exactly as src/server.ts and Bun.serve do. It cannot yet
-    // (the screen rendering of @xterm/headless, bun's error pages, a PTY;
-    // see rs/src/lib.rs), so the whole invocation goes to wtx.mjs. The parts
-    // that are ported live in the library, tested against the TypeScript.
-    //
-    // Arguments that are not valid UTF-8 are for the JavaScript to deal with.
-    let args: Option<Vec<String>> = std::env::args_os().skip(1).map(|arg| arg.into_string().ok()).collect();
-    if let Some(args) = args.filter(|_| native()) {
-        // Ported commands go here, one arm each, once their parity cases pass.
-        // Everything the binary answers itself belongs in this match,
-        // `--version` included, so that `WTX_NO_NATIVE=1` switches it off.
-        //
-        // An arm takes only the invocations it implements exactly. For the
-        // rest it falls out of the match, before it has printed or changed
-        // anything, and the JavaScript answers. `js_fallback::attempt` is the
-        // guard for that: the command works out its whole answer first and
-        // returns it, or returns `Err(js_fallback::HandBack)`; and should it
-        // panic, the invocation is handed back just the same.
-        //
-        //   Some("status") => {
-        //       if let Some(text) = js_fallback::attempt(|| status::answer(&args[1..])) {
-        //           // As console.log under bun: a reader that has gone away
-        //           // (`| head`) is not an error. Output the TypeScript writes
-        //           // with process.stdout.write: see "Printing" in js_fallback.rs.
-        //           let _ = std::io::Write::write_all(&mut std::io::stdout(), text.as_bytes());
-        //           return;
-        //       }
-        //   }
-        // Until the match has two arms of its own, clippy would rather see no
-        // match, or an `if let`.
-        #[allow(clippy::match_single_binding, clippy::single_match)]
-        match args.first().map(String::as_str) {
-            _ => {}
+/// A Bun preload can run before the CLI and change its observable output.
+/// Keep those invocations on Bun, even for an informational option.
+fn package_version() -> Result<String, js_fallback::HandBack> {
+    use js_fallback::HandBack;
+    use std::{env, fs, path::PathBuf};
+
+    if ["BUN_OPTIONS", "NODE_OPTIONS", "BUN_CONFIG_PRELOAD"]
+        .iter()
+        .any(|name| env::var_os(name).is_some())
+    {
+        return Err(HandBack);
+    }
+    let cwd = env::current_dir().map_err(|_| HandBack)?;
+    let config_path = cwd.join("bunfig.toml");
+    if config_path.try_exists().map_err(|_| HandBack)? {
+        if !config_path.is_file() {
+            return Err(HandBack);
+        }
+        let config = fs::read_to_string(config_path)
+            .map_err(|_| HandBack)?
+            .parse::<toml::Table>()
+            .map_err(|_| HandBack)?;
+        // The repository sets a preload for `bun test`; that section has no
+        // effect when Bun runs wtx.mjs. A top-level preload still owns startup.
+        if config.keys().any(|key| key != "test") {
+            return Err(HandBack);
         }
     }
-    // A run that rustify's npm launcher started (the first after an install
-    // or upgrade, and every run where it cannot link) is handed back like
-    // any other. Launcher v3 starts the binary with the environment the
-    // command was started with, not with the launcher's process.env, which
-    // holds the working directory's .env files: so wtx.mjs's bun loads them
-    // itself, as when it is the command, and they stay out of the sessions.
-    // A preload of bunfig.toml or BUN_OPTIONS has already run once in the
-    // launcher, which nothing here can undo (rs/parity/launcher.mjs).
+    let mut configs = Vec::new();
+    for dir in ["HOME", "USERPROFILE", "XDG_CONFIG_HOME"] {
+        if let Some(path) = env::var_os(dir) {
+            configs.push(PathBuf::from(path).join(".bunfig.toml"));
+        }
+    }
+    for config in configs {
+        if config.try_exists().map_err(|_| HandBack)? {
+            return Err(HandBack);
+        }
+    }
+    let manifest = js_fallback::package_root()
+        .ok_or(HandBack)?
+        .join("package.json");
+    if !manifest.is_file() {
+        return Err(HandBack);
+    }
+    let bytes = fs::read(manifest).map_err(|_| HandBack)?;
+    let json: serde_json::Value = serde_json::from_slice(&bytes).map_err(|_| HandBack)?;
+    let version = json["version"].as_str().ok_or(HandBack)?;
+    Ok(format!("{version}\n"))
+}
+
+fn main() {
+    let mut args = std::env::args_os().skip(1);
+    let version_only = matches!(
+        args.next().as_deref().and_then(|a| a.to_str()),
+        Some("--version" | "-v")
+    ) && args.next().is_none();
+    if version_only && native() {
+        if let Some(text) = js_fallback::attempt(package_version) {
+            use std::io::Write;
+            if std::io::stdout().lock().write_all(text.as_bytes()).is_err() {
+                std::process::exit(1);
+            }
+            return;
+        }
+    }
     js_fallback::run(JS_ENTRY)
 }

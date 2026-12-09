@@ -67,8 +67,7 @@ jobs:
       #   and the binary in turn, on 127.0.0.1 and a free port, drives it
       #   over HTTP and WebSocket with sessions that run bun or a fake shell,
       #   and compares everything it answered and logged; then the binary
-      #   against a stand-in package: every case must reach the JavaScript,
-      #   since the binary hands the whole server back on every system;
+      #   against a stand-in package to check each command reached its intended runtime;
       # - cargo test: the ported modules against what the TypeScript's own
       #   functions answered under bun;
       # - the npm package packed with this binary by rustify's pack.mjs and
@@ -103,30 +102,16 @@ jobs:
       parity: >-
         bun install --frozen-lockfile
         && sh rs/parity/proof.sh "$RUSTIFY_PARITY" "$RUSTIFY_BIN_DIR/wtx"
-      # wtx.mjs reads no arguments: every command line, --help and --version
-      # included, starts the terminal server and keeps it running, so nothing
-      # it answers ever exits 0. The first command is therefore one that is
-      # meant to fail before the server listens: `[1]` says it ends with exit
-      # code 1. The binary hands it back, as it does every command line.
-      smoke: "[1] wtx"
-      smoke-expect: is out of range
-      # Each smoke command gets these. src/server.ts reads TERMINAL_WS_PORT
-      # with parseInt and hands it to Bun.serve, which refuses 99999 before it
-      # binds anything (ERR_OUT_OF_RANGE, the same on Linux, macOS and
-      # Windows), so wtx.mjs exits 1 without listening. Should it get past
-      # that all the same, it would bind to 192.0.2.1, an address reserved
-      # for documentation that no runner has, and fail there. Before that,
-      # the module writes its small zsh configuration under the runner's temp
-      # directory (koho-term-zshrc), as every start of wtx does.
-      # (A temp directory name no file system accepts would stop it earlier,
-      # but bun on Windows hangs with such a TEMP instead of failing.)
+      # Run an informational command first so Node-only and Bun-only installs
+      # can both prove the native binary starts without opening a listener.
+      smoke: wtx --version
       smoke-env: |
         TERMINAL_WS_PORT=99999
         TERMINAL_WS_HOST=192.0.2.1
-      # Handed back to wtx.mjs on every platform (rs/src/js_fallback.rs is
-      # rustify's JS fallback v6, which can say who answered, so [handback]
-      # is checked), which fails at Bun.serve with exit code 1 and never says
-      # it is listening: with no arguments, and with --version.
       smoke-extra: |
+        [native] wtx -v => .
+        [handback] wtx --help => Usage: wtx
         [1] [handback] wtx => is out of range !> listening
-        [1] [handback] wtx --version => is out of range !> listening
+      smoke-no-binary: |
+        wtx --version
+        wtx --help => Usage: wtx

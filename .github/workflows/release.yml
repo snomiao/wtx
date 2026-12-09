@@ -182,11 +182,14 @@ jobs:
     needs: [build, publish]
     uses: snomiao/rustify/.github/workflows/rust-npm-verify.yml@releases/v1
     with:
-      smoke: "[1] wtx"
-      smoke-expect: is out of range
+      smoke: wtx --version
       smoke-env: |
         TERMINAL_WS_PORT=99999
         TERMINAL_WS_HOST=192.0.2.1
       smoke-extra: |
+        [native] wtx -v => .
+        [handback] wtx --help => Usage: wtx
         [1] [handback] wtx => is out of range !> listening
-        [1] [handback] wtx --version => is out of range !> listening
+      smoke-no-binary: |
+        wtx --version
+        wtx --help => Usage: wtx

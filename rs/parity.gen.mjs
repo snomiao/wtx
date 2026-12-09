@@ -24,7 +24,7 @@
 // Bun.serve and wtx do, and it cannot yet: the text of a session's screen
 // (?strip=1, tail, offset, /summary) is rendered by @xterm/headless, and
 // some requests are answered in bun's own words (a development error page
-// with the stack, for a key that is not valid percent-encoding). So every case is marked "handback", and the --handback check
+// with the stack, for a key that is not valid percent-encoding). So server cases are marked "handback", and the --handback check
 // proves that the binary sends each of them to the JavaScript; the plain run
 // proves that it does so without changing what users see. What is ported is
 // tested beside it, as Rust modules against outputs recorded from the
@@ -52,7 +52,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const OUT = path.join(HERE, "parity.json");
 const flags = new Set(process.argv.slice(2));
 
-const BACK = "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)";
+const BACK = "this invocation stays on Bun to preserve server or runtime behavior";
 const cases = [];
 
 /**
@@ -70,7 +70,7 @@ function add(name, steps, o = {}) {
   if (o.after) testCase.after = o.after;
   if (o.timeout) testCase.timeout = o.timeout;
   if (o.skip) testCase.skip = o.skip;
-  testCase.handback = BACK;
+  if (!o.nativeVersion) testCase.handback = BACK;
   cases.push(testCase);
 }
 
@@ -102,7 +102,10 @@ const LIST = { http: "GET /sessions" };
 
 add("start: no arguments: it listens, with no sessions", [LIST]);
 add("start: --help prints the usage and exits", [], { args: ["--help"] });
-add("start: --version prints the version and exits", [], { args: ["--version"] });
+add("start: --version prints the version and exits", [], { args: ["--version"], nativeVersion: true });
+add("start: -v prints the version and exits", [], { args: ["-v"], nativeVersion: true });
+add("start: WTX_NO_NATIVE keeps the JavaScript version available", [], { args: ["--version"], env: { WTX_NO_NATIVE: "1" } });
+add("start: --version honors a Bun preload", [], { args: ["--version"], files: { "bunfig.toml": 'preload=["./preload.mjs"]\n', "preload.mjs": 'console.error("version preload ran")\n' } });
 add("start: any words start the server like no arguments", [LIST], { args: ["serve", "-p", "1", "--", "x"] });
 add("start: WTX_NO_NATIVE=1 changes nothing", [LIST], { env: { WTX_NO_NATIVE: "1" } });
 add("start: TERMINAL_WS_PORT out of range (bun's error, exit 1)", [], { env: { TERMINAL_WS_PORT: "99999" } });
@@ -769,5 +772,5 @@ if (flags.has("--list")) {
 } else {
   fs.writeFileSync(OUT, text);
   const skipped = (system) => cases.filter((c) => c.skip?.[system]).length;
-  console.error(`wrote rs/parity.json (${cases.length} cases, every one handed back; skipped on darwin ${skipped("darwin")}, win32 ${skipped("win32")})`);
+  console.error(`wrote rs/parity.json (${cases.length} cases, ${cases.filter((c) => !c.handback).length} native; skipped on darwin ${skipped("darwin")}, win32 ${skipped("win32")})`);
 }
