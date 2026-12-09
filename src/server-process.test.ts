@@ -138,6 +138,87 @@ describe("a session's environment", () => {
   });
 });
 
+describe("cols and rows of a WebSocket", () => {
+  test("that are no size are refused, and the server keeps running", async () => {
+    const wtx = await startWtx();
+    const queries = [
+      ["cols=abc", 'invalid cols: "abc"'],
+      ["rows=abc", 'invalid rows: "abc"'],
+      ["cols=", 'invalid cols: ""'],
+      ["cols=80&rows=x24", 'invalid rows: "x24"'],
+      ["cols=2147483648", 'invalid cols: "2147483648"'],
+      ["rows=99999999999999999999", 'invalid rows: "99999999999999999999"'],
+      ["cols=65536", 'invalid cols: "65536"'],
+    ];
+    for (const [query, message] of queries) {
+      const dir = join(wtx.dir, "never-made");
+      const { frames, closed } = socket(wtx, `?cwd=${encodeURIComponent(dir)}&${query}`);
+      expect(await closed).toEqual({ code: 1008, reason: message });
+      expect(frames).toEqual([`\x1b[31m${message}\x1b[0m\r\n`]);
+      // Refused before the directory is made.
+      expect(existsSync(dir)).toBe(false);
+    }
+    // Attaching to a session by name is held to the same.
+    const { closed } = socket(wtx, "?session=x&cols=abc");
+    expect((await closed).code).toBe(1008);
+    await Bun.sleep(100);
+    expect(wtx.proc.exitCode).toBeNull();
+    expect(await (await wtx.get("/sessions")).json()).toEqual([]);
+    expect(wtx.stdout()).not.toContain("spawning");
+  });
+
+  test.skipIf(!posix)("a size as parseInt reads it still works, and the least is raised to 10x2", async () => {
+    const wtx = await startWtx({ SHELL: "/bin/sh" });
+    const { ws, frames, opened } = socket(wtx, `?cwd=${encodeURIComponent(wtx.dir)}&cols=4&rows=100abc`);
+    await opened;
+    const deadline = Date.now() + 5000;
+    while (!frames.some((f) => f.startsWith('{"type":"size"')) && Date.now() < deadline) await Bun.sleep(10);
+    expect(frames).toContain('{"type":"size","cols":10,"rows":100}');
+    ws.close();
+  });
+
+  test("a $SHELL that cannot be started is said and closes the socket, and the server keeps running", async () => {
+    const shell = join(tmpdir(), "wtx-test-no-such-shell");
+    const wtx = await startWtx({ SHELL: shell });
+    const { frames, closed } = socket(wtx, `?cwd=${encodeURIComponent(wtx.dir)}`);
+    expect(await closed).toEqual({ code: 1011, reason: "could not start the session" });
+    expect(frames.join("")).toContain(`could not start ${shell}: PTY spawn failed`);
+    expect(wtx.proc.exitCode).toBeNull();
+    expect(await (await wtx.get("/sessions")).json()).toEqual([]);
+  });
+});
+
+describe("POST /sessions/:key", () => {
+  test("cols or rows that are no size answer 400", async () => {
+    const wtx = await startWtx();
+    for (const [body, answer] of [
+      ['{"cols":"abc"}', 'invalid cols: "abc"'],
+      ['{"rows":{}}', "invalid rows: {}"],
+      ['{"cols":1e400}', "invalid cols: null"],
+      ['{"cols":70000}', "invalid cols: 70000"],
+    ]) {
+      const res = await wtx.post("/sessions/k", body);
+      expect([res.status, await res.text()]).toEqual([400, answer]);
+    }
+    expect(await (await wtx.get("/sessions")).json()).toEqual([]);
+  });
+
+  test("a program that cannot be started answers 500 with what went wrong", async () => {
+    const wtx = await startWtx();
+    const program = join(wtx.dir, "no-such-program");
+    const res = await wtx.post("/sessions/k", JSON.stringify({ cmd: [program], cwd: wtx.dir }));
+    expect([res.status, await res.text()]).toEqual([500, `could not start ${program}: PTY spawn failed`]);
+    expect(wtx.proc.exitCode).toBeNull();
+  });
+
+  test("a body of null takes the defaults", async () => {
+    const wtx = await startWtx({ SHELL: process.execPath });
+    const res = await wtx.post("/sessions/k", "null");
+    expect(res.status).toBe(201);
+    expect(await res.json()).toMatchObject({ key: "k", cmd: [process.execPath], cols: 80, rows: 24 });
+  });
+});
+
 describe("the start-up line", () => {
   test("names the port bound, also for TERMINAL_WS_PORT=0", async () => {
     const wtx = await startWtx();
