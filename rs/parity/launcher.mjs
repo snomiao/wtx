@@ -418,13 +418,17 @@ async function install(installer, dir) {
 }
 
 /** Whether the installed command still starts the launcher: on Linux and macOS whether the
- *  package's rustify/wtx is still a script, on Windows whether the shim does not start the native
- *  copy beside it (rustify\wtx.exe) yet. */
+ *  package's rustify/wtx is still a script, on Windows whether the shim does not start a native
+ *  copy yet. That copy is beside the launcher (rustify\wtx.exe), as bun's shim names it; under npm
+ *  rustify's launcher v5 and later keep it in the commands directory instead, and write a short cut
+ *  in front of npm's wtx.cmd that names it (its `rustify-file=` line) and starts it, before the
+ *  `:own_rustify` label where npm's own script goes on. */
 function startsLauncher(installed) {
   if (!isWindows) return fs.readFileSync(path.join(installed.pkg, "rustify", "wtx")).subarray(0, 2).toString("latin1") === "#!";
   const shim = fs.readFileSync(installed.shim);
   const text = installed.shim.endsWith(".bunx") ? shim.toString("utf16le") : shim.toString("utf8");
-  return !/rustify[\\/]wtx\.exe/i.test(text);
+  if (/rustify[\\/]wtx\.exe/i.test(text)) return false;
+  return !(/rustify-file=.*[\\/]wtx\.exe\r?$/im.test(text) && /\r?\n:own_rustify\r?\n/.test(text));
 }
 
 /** What pnpm's shim on Linux and macOS hands to a runtime: `exec bun "<file>"`, as its text says. */
