@@ -274,3 +274,31 @@ describe("the start-up line", () => {
   });
 });
 
+describe("wtx --help and --version", () => {
+  for (const [args, expected] of [
+    [["--help"], "Usage: wtx [--help | --version]\n"],
+    [["-h"], "Usage: wtx [--help | --version]\n"],
+    [["--version"], `${pkg.version}\n`],
+    [["-v"], `${pkg.version}\n`],
+    [["serve", "--version", "--help"], `${pkg.version}\n`],
+  ] as const) {
+    test(`${args.join(" ")} prints and exits, without starting the server`, async () => {
+      const dir = mkdtempSync(join(tmpdir(), "wtx-test-"));
+      try {
+        const proc = Bun.spawnSync([process.execPath, WTX, ...args], {
+          cwd: dir,
+          env: { ...baseEnv(dir), TERMINAL_WS_PORT: "99999" },
+          timeout: 10_000,
+        });
+        const out = proc.stdout.toString();
+        expect([proc.exitCode, proc.stderr.toString()]).toEqual([0, ""]);
+        if (expected.startsWith("Usage")) expect(out).toStartWith(expected);
+        else expect(out).toBe(expected);
+        // The server's module was never loaded: it writes this at start-up.
+        expect(existsSync(join(dir, "koho-term-zshrc"))).toBe(false);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+  }
+});
