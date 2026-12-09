@@ -23,10 +23,8 @@
 // it is listening. A Rust server would have to answer every request as
 // Bun.serve and wtx do, and it cannot yet: the text of a session's screen
 // (?strip=1, tail, offset, /summary) is rendered by @xterm/headless, and
-// many requests are answered in bun's own words (a development error page
-// with the stack, for a body of `null`, a key that is not valid
-// percent-encoding, `cols` that is not a number, a command that does not
-// exist). So every case is marked "handback", and the --handback check
+// some requests are answered in bun's own words (a development error page
+// with the stack, for a key that is not valid percent-encoding). So every case is marked "handback", and the --handback check
 // proves that the binary sends each of them to the JavaScript; the plain run
 // proves that it does so without changing what users see. What is ported is
 // tested beside it, as Rust modules against outputs recorded from the
@@ -100,8 +98,8 @@ const LIST = { http: "GET /sessions" };
 // ═══════════════════════════ start-up ═══════════════════════════
 
 add("start: no arguments: it listens, with no sessions", [LIST]);
-add("start: --help starts the server like no arguments", [LIST], { args: ["--help"] });
-add("start: --version starts the server like no arguments", [LIST], { args: ["--version"] });
+add("start: --help prints the usage and exits", [], { args: ["--help"] });
+add("start: --version prints the version and exits", [], { args: ["--version"] });
 add("start: any words start the server like no arguments", [LIST], { args: ["serve", "-p", "1", "--", "x"] });
 add("start: WTX_NO_NATIVE=1 changes nothing", [LIST], { env: { WTX_NO_NATIVE: "1" } });
 add("start: TERMINAL_WS_PORT out of range (bun's error, exit 1)", [], { env: { TERMINAL_WS_PORT: "99999" } });
@@ -159,7 +157,7 @@ add("http: unknown session keys", [
 add("http: a key that is not valid percent-encoding (bun's error page)", [{ http: "DELETE /sessions/%ZZ" }, { http: "GET /sessions/%E0%A4%A/git" }, LIST]);
 add("http: /summary without a cwd, and for a directory without a session", [{ http: "GET /summary" }, { http: "GET /summary?cwd=" }, { http: "GET /summary?cwd=<CWD>" }]);
 add("http: /status without WTX_REPO_BASE", [{ http: "GET /status/owner/repo" }]);
-add("http: bun's error page in production (NODE_ENV)", [{ http: "POST /sessions/k", body: "null" }, LIST], { env: { NODE_ENV: "production" } });
+add("http: bun's error page in production (NODE_ENV)", [{ http: "DELETE /sessions/%ZZ" }, LIST], { env: { NODE_ENV: "production" } });
 
 // ═══════════════════════════ POST /sessions/:key ═══════════════════════════
 
@@ -202,13 +200,14 @@ add("create: an empty cmd, or one that is not a list, runs $SHELL", [
   LIST,
 ], { shell: true, skip: { win32: "$SHELL is a #! script, which Windows does not start" } });
 add("create: without SHELL it runs bash", [{ http: "POST /sessions/b" }], { env: { SHELL: null }, skip: { win32: "there is no bash on PATH for bun-pty on Windows" } });
-add("create: a body of null (bun's error page)", [{ http: "POST /sessions/k", body: "null" }, LIST]);
-add("create: a command that does not exist (bun's error page)", [{ http: "POST /sessions/k", body: { cmd: ["<ROOT>/no-such-program"] } }, LIST]);
+add("create: a body of null takes the defaults", [{ http: "POST /sessions/k", body: "null" }, wait("k", "fake shell"), LIST], { shell: true, skip: { win32: "$SHELL is a #! script, which Windows does not start" } });
+add("create: a command that does not exist answers 500", [{ http: "POST /sessions/k", body: { cmd: ["<ROOT>/no-such-program"] } }, LIST]);
 add("create: cols and rows are clamped to 10 and 2", [create("k", QUIET, { cols: 3, rows: 1 }), LIST]);
 add("create: cols and rows as given", [create("k", "process.stdout.write(process.stdout.columns + 'x' + process.stdout.rows + '\\n')", { cols: 132, rows: 43 }), wait("k", "\r\n"), { http: "GET /sessions/k/buffer" }, LIST]);
 add("create: cols and rows that are strings of digits", [create("k", QUIET, { cols: "100", rows: "30" }), LIST]);
 add("create: cols and rows with a fraction", [create("k", "process.stdout.write(process.stdout.columns + 'x' + process.stdout.rows + '\\n')", { cols: 100.7, rows: 30.2 }), wait("k", "\r\n"), { http: "GET /sessions/k/buffer" }, LIST]);
-add("create: cols that is not a number (bun's error page)", [create("k", QUIET, { cols: "abc" }), LIST]);
+add("create: cols that is not a number is refused (400)", [create("k", QUIET, { cols: "abc" }), LIST]);
+add("create: rows that a PTY cannot have are refused (400)", [create("k", QUIET, { rows: 65536 }), create("k", QUIET, { rows: { n: 1 } }), LIST]);
 add("create: cwd that does not exist is made", [create("k", QUIET, { cwd: "<CWD>/made/here" }), LIST], { after: ["ls -R made"] });
 add("create: cwd with backslashes", [create("k", "process.stdout.write(process.cwd() + '.')", { cwd: "<CWD>\\sub" }), wait("k", "sub."), LIST], { after: ["ls"] });
 add("create: cwd from WTX_DEFAULT_CWD", [create("k", "process.stdout.write(process.cwd() + '.')"), wait("k", "dflt."), LIST], { env: { WTX_DEFAULT_CWD: "<ROOT>/dflt" }, after: ['ls "<ROOT>/dflt" > /dev/null && echo made'] });
@@ -345,12 +344,17 @@ add("ws: an unknown session", [{ ws: "?session=nope" }, { recv: "a", until: "clo
 add("ws: an empty session name attaches by directory", [...attach("?session=&cwd=<CWD>"), { recv: "a", until: { text: "fake shell" } }], { shell: true, skip: NO_SH });
 add("ws: attach to a named session, whatever its directory", [create("k", say("named\\n")), wait("k", "named\r\n"), ...attach("?session=k&cwd=rel"), { recv: "a", until: { quiet: 300 } }, LIST]);
 add("ws: cols and rows from the query, clamped", [...attach("?cwd=<CWD>&cols=4&rows=1"), { recv: "a", until: { text: "fake shell" } }, { send: "a", text: "size\r" }, { recv: "a", until: { text: "size 2 10" } }, LIST], { shell: true, skip: NO_SH });
-// The server ends here (exit 1). On one run on macOS the driver saw that end
-// before the last step was done with wtx.mjs, and only after it, while it
-// waited for the server's log to be quiet, with the binary (which there
-// becomes wtx.mjs's bun), and printed another line of how the server ended:
-// the case waits for the end (rs/parity/drive.mjs, {"until": "end"}).
-add("ws: cols that is not a number ends the server", [{ ws: "?cwd=<CWD>&cols=abc" }, { recv: "a", until: "close", timeout: 3000 }, { until: "end" }], { shell: true, skip: NO_SH });
+// Refused before anything is made (until wtx 0.3.4 this ended the server).
+add("ws: cols that is not a number is refused, and the server keeps running", [
+  { ws: "?cwd=<CWD>/never&cols=abc" },
+  { recv: "a", until: "close" },
+  { ws: "?cwd=<CWD>&rows=", name: "b" },
+  { recv: "b", until: "close" },
+  { ws: "?cwd=<CWD>&cols=2147483648", name: "c" },
+  { recv: "c", until: "close" },
+  LIST,
+], { after: ["ls"] });
+add("ws: a $SHELL that cannot be started is said, and the server keeps running", [{ ws: "?cwd=<CWD>" }, { recv: "a", until: "close" }, LIST], { env: { SHELL: "<ROOT>/no-such-shell" } });
 add("ws: ping with and without t", [
   create("k", QUIET),
   ...attach("?session=k"),
@@ -495,12 +499,13 @@ add("exit: deleting a session tells its clients", [create("k", QUIET), ...attach
 
 // ═══════════════════════════ the session's environment ═══════════════════════════
 
-// wtx means to pass a session only the variables of an allow-list (scrubSecrets),
-// but bun-pty starts the program with the server's real environment, the one it
-// was started with, and adds the allowed ones on top: so every variable of that
-// reaches it. What bun read from .env is not in it (bun keeps that in process.env),
-// so of a .env only the allowed names reach a session. /usr/bin/env through sh
-// shows what the program got.
+// wtx passes a session only the variables of an allow-list (scrubSecrets), and
+// bun-pty (0.5 and later) starts the program with that and nothing else. (0.4
+// started it with the server's real environment, the one it was started with,
+// and added the allowed ones on top: so every variable of that reached it.)
+// What bun read from .env is in process.env, which the list is applied to: of
+// a .env only the allowed names reach a session. /usr/bin/env through sh shows
+// what the program got.
 //
 // It turns the terminal's ONLCR off first (stty -onlcr: a line ends in LF, not
 // CR LF), here and in RAWENV below. With it on, macOS's line discipline writes
@@ -511,17 +516,18 @@ add("exit: deleting a session tells its clients", [create("k", QUIET), ...attach
 // LANG=, once on each side). These cases are about the environment; the CR LF
 // of a terminal is shown by the buffer: and create: cases.
 //
-// And it waits a moment before it writes, as RAWENV does: bun-pty (0.4.8)
-// reads the PTY already in its constructor, before wtx can listen for the
-// data, and fires what it gets there to no one, so a program that writes at
-// once now and then loses all it wrote (on Linux, 6 spawns at once: 3 of
-// 1200 spawns of this program without the sleep, all of whose output had
-// been fired before a listener was there, against 0 of 1200 with it; an
-// env: case differed so once, its buffer empty on the TypeScript side).
+// And it waits a moment before it writes, as RAWENV does: bun-pty 0.4.8 read
+// the PTY already in its constructor, before wtx could listen for the data,
+// and fired what it got there to no one, so a program that wrote at once now
+// and then lost all it wrote (on Linux, 6 spawns at once: 3 of 1200 spawns of
+// this program without the sleep, all of whose output had been fired before a
+// listener was there, against 0 of 1200 with it; an env: case differed so
+// once, its buffer empty on the TypeScript side). bun-pty 0.6.1 and later
+// keep that output for the first listener; the wait stays.
 const ENV_DUMP = ["/bin/sh", "-c", "sleep 0.3; stty -onlcr; env | LC_ALL=C sort | grep -v -e '^_=' -e '^SHLVL=' -e '^PWD=' -e '^OLDPWD='; echo END; exec sleep 30"];
 const NO_BIN_SH = { win32: "there is no /bin/sh for bun-pty to start on Windows" };
 const envCase = (name, o) => add(`env: ${name}`, [{ http: "POST /sessions/k", body: { cmd: ENV_DUMP } }, wait("k", "END\n"), { http: "GET /sessions/k/buffer" }], { skip: NO_BIN_SH, ...o });
-envCase("every variable of the server reaches a session, wtx's own on top", {
+envCase("only the allowed variables of the server reach a session, wtx's own on top", {
   env: {
     OPENAI_API_KEY: "dummy-secret",
     AWS_SECRET_ACCESS_KEY: "dummy",
@@ -627,7 +633,7 @@ start("LANG and LC_ALL of another language", [], { env: { LANG: "tr_TR.UTF-8", L
 
 // ── the server, driven ──
 /** The environment a session's program gets, in its own order. It waits a
- *  moment first (bun-pty sometimes loses what a program writes at once), and
+ *  moment first (bun-pty 0.4 sometimes lost what a program wrote at once), and
  *  turns ONLCR off (see ENV_DUMP). */
 const RAWENV = ["/bin/sh", "-c", "sleep 0.3; stty -onlcr; /usr/bin/env; echo END; exec sleep 30"];
 const RAWENV_STEPS = [{ http: "POST /sessions/k", body: { cmd: RAWENV } }, wait("k", "END\n"), { http: "GET /sessions/k/buffer" }];
@@ -676,7 +682,7 @@ add("v-ws: a trailing slash makes another session", [
   LIST,
 ], { shell: true, env: { PARITY_DIRS: JSON.stringify(["<CWD>/"]) }, skip: NO_WIN });
 // (The program waits a moment before it prints, unlike the verifier's: what a
-// program writes at once sometimes never reaches wtx, which bun-pty loses.)
+// program wrote at once sometimes never reached wtx, which bun-pty 0.4 lost.)
 add("v-buffer: output that is not UTF-8", [
   { http: "POST /sessions/k", body: { cmd: ["/bin/sh", "-c", "sleep 0.3; printf 'a\\377b\\303(c\\342\\202d.\\n'; exec sleep 30"] } },
   wait("k", "."),
@@ -734,7 +740,7 @@ installed("first run, the variables of a session", RAWENV_STEPS, { env: { ZZ: "1
 installed("first run, a secret in .env and a session", RAWENV_STEPS, { files: SECRETS });
 installed("first run, RUSTIFY_NO_LINK=1, a secret in .env and a session", RAWENV_STEPS, { files: SECRETS, env: { RUSTIFY_NO_LINK: "1" } });
 installed("second run, a secret in .env and a session", RAWENV_STEPS, { second: true, files: SECRETS });
-installed("second run, the user's own WTX_PACKAGE_ROOT reaches a session", RAWENV_STEPS, { second: true, env: { PARITY_WTX_PACKAGE_ROOT: "<ROOT>/mine" } });
+installed("second run, the user's own WTX_PACKAGE_ROOT and a session", RAWENV_STEPS, { second: true, env: { PARITY_WTX_PACKAGE_ROOT: "<ROOT>/mine" } });
 
 // ═══════════════════════════ systems ═══════════════════════════
 

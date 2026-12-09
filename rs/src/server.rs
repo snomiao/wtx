@@ -11,6 +11,9 @@ use sha2::{Digest, Sha256};
 /// `MIN_COLS`, `MIN_ROWS`.
 pub const MIN_COLS: f64 = 10.0;
 pub const MIN_ROWS: f64 = 2.0;
+/// `MAX_SIZE`: the largest cols or rows a session is made with (a PTY's
+/// size is two unsigned 16-bit numbers).
+pub const MAX_SIZE: f64 = 65535.0;
 /// `MAX_BUFFER_BYTES`: the replay buffer, 1 MiB.
 pub const MAX_BUFFER_BYTES: usize = 1024 * 1024;
 
@@ -27,13 +30,17 @@ pub const ZSH_FILES: [(&str, &str); 3] = [
     ),
 ];
 
-/// The start-up line, `Terminal WS server listening on port ${PORT}`, with
-/// PORT as `parseInt(process.env.TERMINAL_WS_PORT ?? "3004")` gives it (not
-/// the port Bun.serve took: 0 stays 0). `None` where parseInt is not
-/// reproduced exactly (crate::js::parse_int).
-pub fn listening_line(port_variable: Option<&str>) -> Option<String> {
-    let port = js::parse_int(port_variable.unwrap_or("3004"))?;
-    Some(format!("Terminal WS server listening on port {}", js::number_to_string(port)?))
+/// `PORT`, the port asked of Bun.serve:
+/// `parseInt(process.env.TERMINAL_WS_PORT ?? "3004")`. `None` where parseInt
+/// is not reproduced exactly (crate::js::parse_int).
+pub fn port_variable(value: Option<&str>) -> Option<f64> {
+    js::parse_int(value.unwrap_or("3004"))
+}
+
+/// The start-up line, `Terminal WS server listening on port ${server.port}`:
+/// the port bound, which the system picks for a PORT of 0.
+pub fn listening_line(bound: u16) -> String {
+    format!("Terminal WS server listening on port {bound}")
 }
 
 /// `sessionName(cwd)`: `s_` and the first 12 hex digits of sha256(cwd).
@@ -59,6 +66,15 @@ pub fn validate_cwd(raw: Option<&str>, exists: impl Fn(&str) -> bool) -> Result<
     }
     let make = !exists(&resolved);
     Ok((resolved, make))
+}
+
+/// `sessionSize(value, min)`: the cols or rows a session is made with, at
+/// least `min`; `None` for NaN, the infinities and anything above
+/// MAX_SIZE, which the server refuses (bun-pty cannot start a program at
+/// such a size, and a WebSocket's open handler that throws ends the
+/// server).
+pub fn session_size(value: f64, min: f64) -> Option<f64> {
+    (value.is_finite() && value <= MAX_SIZE).then(|| js_max(min, value))
 }
 
 /// A terminal size, in JavaScript numbers.
@@ -210,25 +226,53 @@ pub const ALLOW_ENV_NAMES: &[&str] = &[
     "VSCODE_GIT_ASKPASS_MAIN", "VSCODE_GIT_IPC_HANDLE", "TERM_PROGRAM", "TERM_PROGRAM_VERSION", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "PROGRAMDATA",
     "HOMEDRIVE", "HOMEPATH", "SystemRoot", "SystemDrive", "ProgramFiles", "ProgramFiles(x86)", "ProgramW6432", "ComSpec", "OS", "PATHEXT", "WINDIR",
     "COMPUTERNAME", "USERNAME", "USERDOMAIN", "USERDOMAIN_ROAMINGPROFILE", "NUMBER_OF_PROCESSORS", "PROCESSOR_ARCHITECTURE", "PROCESSOR_IDENTIFIER",
-    "PROCESSOR_LEVEL", "PROCESSOR_REVISION", "CODEHOST", "CODEHOST_ROOT",
+    "PROCESSOR_LEVEL", "PROCESSOR_REVISION", "ALLUSERSPROFILE", "PUBLIC", "CommonProgramFiles", "CommonProgramFiles(x86)", "CommonProgramW6432", "PSModulePath",
+    "CODEHOST", "CODEHOST_ROOT",
 ];
 pub const ALLOW_ENV_PREFIXES: &[&str] = &["LC_", "XDG_", "NODE_", "npm_", "NPM_", "BUN_", "PNPM_", "YARN_", "GIT_", "VSCODE_", "TERMINFO", "SSH_"];
 
-/// The environment `spawnPty` hands bun-pty: the allowed variables of
-/// `env` (`scrubSecrets`), then TERM, COLORTERM, LANG, LC_ALL, HOST,
-/// HOSTNAME, ZDOTDIR and PROMPT_COMMAND, sorted by name.
-///
-/// This is what the TypeScript means a session to get. What a session gets
-/// with bun-pty 0.4.8 is more: its native side starts the program with the
-/// server's real environment, the one the server was started with, and adds
-/// these on top, so every variable of that reaches it (rs/parity.json, the
-/// `env:` cases). What bun read from .env files is not in it: bun keeps that
-/// in `process.env`, so of it only the allowed names reach a session. A Rust
-/// server must not copy the leak, and cannot differ from it either: it would
-/// have to hand back a server whose environment holds anything outside this
-/// list.
-pub fn pty_env(env: &[(String, String)], hostname: &str, zdotdir: &str) -> Vec<(String, String)> {
+/// `scrubSecrets(env, platform)`: the variables of `env` the allow-list
+/// lets through, in their order. On Windows (`windows`) a name is matched
+/// without regard to case, upper-cased as JavaScript's toUpperCase does
+/// (`Path` is PATH, `ſsh_x` begins with SSH_).
+pub fn scrub_secrets(env: &[(String, String)], windows: bool) -> Vec<(String, String)> {
+    let allowed = |name: &str| {
+        if windows {
+            let name = name.to_uppercase();
+            ALLOW_ENV_NAMES.iter().any(|n| n.to_uppercase() == name) || ALLOW_ENV_PREFIXES.iter().any(|p| name.starts_with(&p.to_uppercase()))
+        } else {
+            ALLOW_ENV_NAMES.contains(&name) || ALLOW_ENV_PREFIXES.iter().any(|p| name.starts_with(p))
+        }
+    };
     let mut out: Vec<(String, String)> = Vec::new();
+    for (name, value) in env {
+        if !allowed(name) {
+            continue;
+        }
+        match out.iter_mut().find(|(n, _)| n == name) {
+            Some(entry) => entry.1 = value.clone(),
+            None => out.push((name.clone(), value.clone())),
+        }
+    }
+    out
+}
+
+/// A session's environment, as `spawnPty` and bun-pty build it on Linux and
+/// macOS: the allowed variables of `env` (`scrubSecrets`), then TERM,
+/// COLORTERM, LANG, LC_ALL, HOST, HOSTNAME, ZDOTDIR and PROMPT_COMMAND
+/// (spawnPty), then PWD, the session's directory (bun-pty's `childEnv`;
+/// TERM stays spawnPty's), sorted by name.
+///
+/// That is all a session gets: bun-pty 0.5 and later start the program with
+/// this map alone. (0.4 added it to the server's real environment, the one
+/// it was started with, so every variable of that reached a session.) What
+/// bun read from .env files is in `env` (`process.env`), so of it the
+/// allowed names reach a session. bun-pty's native side adds SHELL from the
+/// user's entry in the password database where the map has none.
+/// On Windows bun-pty adds neither PWD nor TERM, and the allow-list ignores
+/// case there: not modelled here (see [`scrub_secrets`]).
+pub fn pty_env(env: &[(String, String)], hostname: &str, zdotdir: &str, cwd: &str) -> Vec<(String, String)> {
+    let mut out = scrub_secrets(env, false);
     let mut set = |name: &str, value: String| {
         if let Some(entry) = out.iter_mut().find(|(n, _)| n == name) {
             entry.1 = value;
@@ -236,11 +280,6 @@ pub fn pty_env(env: &[(String, String)], hostname: &str, zdotdir: &str) -> Vec<(
             out.push((name.to_string(), value));
         }
     };
-    for (name, value) in env {
-        if ALLOW_ENV_NAMES.contains(&name.as_str()) || ALLOW_ENV_PREFIXES.iter().any(|p| name.starts_with(p)) {
-            set(name, value.clone());
-        }
-    }
     let prompt = env.iter().rev().find(|(n, _)| n == "PROMPT_COMMAND").map(|(_, v)| v.as_str()).filter(|v| !v.is_empty());
     set("TERM", "xterm-256color".into());
     set("COLORTERM", "truecolor".into());
@@ -250,6 +289,7 @@ pub fn pty_env(env: &[(String, String)], hostname: &str, zdotdir: &str) -> Vec<(
     set("HOSTNAME", hostname.into());
     set("ZDOTDIR", zdotdir.into());
     set("PROMPT_COMMAND", format!("printf '\\033]7;file://%s%s\\007' \"$HOSTNAME\" \"$PWD\"{}", prompt.map(|p| format!("; {p}")).unwrap_or_default()));
+    set("PWD", cwd.into());
     out.sort_by(|a, b| a.0.cmp(&b.0));
     out
 }
@@ -452,7 +492,27 @@ mod tests {
             let line: Vec<String> = cmd.iter().map(|c| sh_quote(c)).collect();
             assert_eq!(line.join(" "), text(&spawn[2]));
             let pairs: Vec<(String, String)> = spawn[6].as_array().unwrap().iter().map(|p| (text(&p[0]).to_string(), text(&p[1]).to_string())).collect();
-            assert_eq!(pty_env(&env, "parity-host", "<ZDOTDIR>"), pairs, "{case}");
+            assert_eq!(pty_env(&env, "parity-host", "<ZDOTDIR>", cwd), pairs, "{case}");
+        }
+    }
+
+    #[test]
+    fn the_allow_list_lets_through_what_the_typescripts_does() {
+        let data = testdata::server();
+        let pairs = |value: &Value| -> Vec<(String, String)> { value.as_array().unwrap().iter().map(|p| (text(&p[0]).to_string(), text(&p[1]).to_string())).collect() };
+        for case in list(&data, "scrubSecrets") {
+            let env = pairs(&case[0]);
+            assert_eq!(scrub_secrets(&env, false), pairs(&case[1]), "{case}");
+            assert_eq!(scrub_secrets(&env, true), pairs(&case[2]), "{case}");
+        }
+    }
+
+    #[test]
+    fn session_sizes_are_the_typescripts() {
+        let data = testdata::server();
+        for case in list(&data, "sessionSize") {
+            let size = session_size(double(&case[0]), case[1].as_f64().unwrap());
+            assert_eq!(size.map(shown), case[2].as_str().map(str::to_string), "{case}");
         }
     }
 
@@ -512,12 +572,11 @@ mod tests {
     fn the_start_up_line_is_the_typescripts() {
         let data = testdata::js();
         for case in list(&data, "parseInt") {
-            let Some(line) = listening_line(Some(text(&case[0]))) else { continue };
-            let shown = text(&case[1]);
-            let shown = if shown == "-0" { "0" } else { shown };
-            assert_eq!(line, format!("Terminal WS server listening on port {shown}"));
+            let Some(port) = port_variable(Some(text(&case[0]))) else { continue };
+            assert_eq!(shown(port), text(&case[1]));
         }
-        assert_eq!(listening_line(None).unwrap(), "Terminal WS server listening on port 3004");
+        assert_eq!(port_variable(None), Some(3004.0));
+        assert_eq!(listening_line(3004), "Terminal WS server listening on port 3004");
     }
 
     #[test]

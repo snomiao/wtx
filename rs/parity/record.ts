@@ -89,13 +89,23 @@ const transpiler = new Bun.Transpiler({ loader: "ts" });
 
 let terminalSource = readFileSync(join(root, "node_modules/bun-pty/src/terminal.ts"), "utf8");
 {
-  const start = terminalSource.indexOf("const libPath = resolveLibPath();");
-  const endMark = 'console.error("Failed to load lib", error);\n}';
+  const start = terminalSource.indexOf("let libPath: string | undefined;");
+  const endMark = 'console.error("Failed to load bun-pty native library", error);\n}';
   const end = terminalSource.indexOf(endMark);
   if (start < 0 || end < start) throw new Error("bun-pty's terminal.ts: the library loading was not found; rs/parity/record.ts needs updating");
-  terminalSource = terminalSource.slice(0, start) + "const lib: any = { get symbols() { return (globalThis as any).__wtxRecord.lib.symbols; } };\n" + terminalSource.slice(end + endMark.length);
-  terminalSource = patch(terminalSource, "ptr(buf)", "buf", 2, "bun-pty's terminal.ts");
-  terminalSource = patch(terminalSource, 'from "./interfaces"', `from ${JSON.stringify(join(root, "node_modules/bun-pty/src/interfaces.ts"))}`, 2, "bun-pty's terminal.ts");
+  terminalSource =
+    terminalSource.slice(0, start) +
+    "const libPath = undefined;\nconst libLoadError = undefined;\nconst lib: any = { get symbols() { return (globalThis as any).__wtxRecord.lib.symbols; } };\n" +
+    terminalSource.slice(end + endMark.length);
+  // The environment bun-pty builds on Linux and macOS (PWD and TERM), on
+  // every system the recorder runs on.
+  terminalSource = patch(terminalSource, "childEnv(opts, cwd)", 'childEnv(opts, cwd, "linux")', 1, "bun-pty's terminal.ts");
+  for (const name of ["interfaces", "library", "env", "output"]) {
+    const from = `from "./${name}"`;
+    const count = terminalSource.split(from).length - 1;
+    if (count < 1) throw new Error(`bun-pty's terminal.ts: no import ${from}; rs/parity/record.ts needs updating`);
+    terminalSource = patch(terminalSource, from, `from ${JSON.stringify(join(root, `node_modules/bun-pty/src/${name}.ts`))}`, count, "bun-pty's terminal.ts");
+  }
 }
 writeFileSync(join(work, "terminal.mjs"), transpiler.transformSync(terminalSource));
 const { Terminal } = await import(join(work, "terminal.mjs"));
@@ -106,7 +116,9 @@ serverSource = patch(serverSource, 'require("bun-pty")', `${R}.ptyModule`);
 serverSource = patch(serverSource, "hostname()", `${R}.hostname`, 2);
 serverSource = patch(serverSource, 'import("@xterm/headless")', 'import("@xterm/headless-is-not-loaded-by-the-recorder")');
 serverSource = patch(serverSource, "if (!existsSync(resolved)) mkdirSync(resolved, { recursive: true });", `if (!${R}.exists(resolved)) ${R}.mkdir(resolved);`);
-serverSource = patch(serverSource, "scrubSecrets(process.env)", `scrubSecrets(${R}.env)`);
+// The allow-list as Linux and macOS apply it (on Windows, without regard to
+// case: server.json's scrubSecrets has both).
+serverSource = patch(serverSource, "scrubSecrets(process.env)", `scrubSecrets(${R}.env, "linux")`);
 serverSource = patch(serverSource, "process.env.PROMPT_COMMAND", `${R}.env.PROMPT_COMMAND`, 2);
 serverSource = patch(serverSource, "process.env.SHELL", `${R}.env.SHELL`, 2);
 serverSource = patch(serverSource, "process.env.WTX_DEFAULT_CWD", `${R}.env.WTX_DEFAULT_CWD`);
@@ -118,7 +130,7 @@ serverSource = patch(serverSource, "Bun.serve<WSData>(", `${R}.serve(`);
 serverSource = patch(serverSource, "Bun.spawn(", `${R}.spawn(`);
 serverSource = patch(serverSource, 'import("./term-summary")', `import(${JSON.stringify(join(root, "src/term-summary.ts"))})`);
 serverSource +=
-  "\nexport { renderTerminalBuffer, extractOsc7Cwd, scrubSecrets, spawnPty, sessionName, validateCwd, bufferPush, sessions, KOHO_ZDOTDIR };\n";
+  "\nexport { renderTerminalBuffer, extractOsc7Cwd, scrubSecrets, spawnPty, sessionName, validateCwd, sessionSize, bufferPush, sessions, KOHO_ZDOTDIR };\n";
 writeFileSync(join(work, "server.mjs"), transpiler.transformSync(serverSource));
 
 /** What the stand-ins saw, in order, for the scenario being recorded. */
@@ -135,10 +147,12 @@ const handles: Handle[] = [];
 const spawnFails = (line: string, cols: number, rows: number) => line.includes("no-such") || !Number.isFinite(cols) || !Number.isFinite(rows);
 /** Handles of earlier scenarios come first; a scenario's own count from here. */
 let handleBase = 0;
-const decodeArg = (b: Uint8Array) => new TextDecoder().decode(b).replace(/\0$/, "");
+// bun-pty 0.6 passes the command line and the directory as strings, the
+// environment as bytes.
+const decodeArg = (b: Uint8Array | string) => (typeof b === "string" ? b : new TextDecoder().decode(b).replace(/\0$/, ""));
 const lib = {
   symbols: {
-    bun_pty_spawn(cmdline: Uint8Array, cwd: Uint8Array, env: Uint8Array, cols: number, rows: number) {
+    bun_pty_spawn(cmdline: string, cwd: string, env: Uint8Array, cols: number, rows: number) {
       const line = decodeArg(cmdline);
       const envText = decodeArg(env);
       const pairs = envText
@@ -154,14 +168,16 @@ const lib = {
       say("spawn", handles.length - 1 - handleBase, line, decodeArg(cwd), num(cols), num(rows), pairs);
       return handles.length - 1;
     },
-    bun_pty_write(handle: number, buf: Uint8Array, length: number) {
-      say("pty-write", handle - handleBase, hex(buf.subarray(0, length)));
-      return length;
+    // "buffer" and "buffer_length" (bun-pty 0.6): the same view twice, its
+    // length the second.
+    bun_pty_write(handle: number, buf: Uint8Array, view: Uint8Array) {
+      say("pty-write", handle - handleBase, hex(buf.subarray(0, view.length)));
+      return view.length;
     },
-    bun_pty_read(handle: number, buf: Uint8Array, length: number) {
+    bun_pty_read(handle: number, buf: Uint8Array, view: Uint8Array) {
       const h = handles[handle];
       if (h.queue.length) {
-        const n = Math.min(length, h.queue.length);
+        const n = Math.min(view.length, h.queue.length);
         buf.set(h.queue.splice(0, n));
         return n;
       }
@@ -428,6 +444,26 @@ const fixtures: Record<string, Record<string, unknown>> = { js: {}, summary: {},
       releaseConsole();
     }
   });
+  {
+    // With a seed of their own, so that the fixtures after them stay as they were.
+    const r5 = random(5);
+    const SCRUB_NAMES = [
+      "PATH", "Path", "path", "WINDIR", "windir", "WinDir", "SystemRoot", "SYSTEMROOT", "systemroot", "ProgramFiles(x86)", "PROGRAMFILES(X86)", "PSModulePath",
+      "psmodulepath", "ALLUSERSPROFILE", "Public", "CommonProgramW6432", "LC_X", "lc_x", "Lc_X", "npm_x", "NPM_X", "Npm_X", "ssh_x", "\u017fSH_AUTH_SOCK", "term\u0131nfo_dirs",
+      "TERMINFO", "Terminfo", "TERMINAL_ACCESS_KEY", "terminal_access_key", "GH_TOKEN", "gh_token", "OPENAI_API_KEY", "SECRET", "HOME", "home", "X", "\u00df", "1", "constructor",
+    ];
+    const VALUES5 = ["", "v", "a b", "é", "="];
+    fixtures.server.scrubSecrets = Array.from({ length: 300 }, () => {
+      const env: Record<string, string> = {};
+      for (let n = below(r5, 10); n > 0; n--) env[pick(r5, SCRUB_NAMES)] = pick(r5, VALUES5);
+      return [Object.entries(env), Object.entries(server.scrubSecrets(env, "linux")), Object.entries(server.scrubSecrets(env, "win32"))];
+    });
+    const SIZES = [NaN, Infinity, -Infinity, 0, -0, -5, 1, 2, 9.9, 10, 10.5, 80, 100.7, 65535, 65535.5, 65536, 2 ** 31, 1e20, 1e308, 5e-324];
+    fixtures.server.sessionSize = SIZES.flatMap((x) => [10, 2].map((min) => {
+      const size = server.sessionSize(x, min);
+      return [bits(x), min, size === null ? null : num(size)];
+    }));
+  }
   fixtures.server.bufferPush = Array.from({ length: 200 }, () => {
     const session = { buffer: [] as Uint8Array[], bufferBytes: 0 };
     const sizes = Array.from({ length: 1 + below(r, 8) }, () => pick(r, [0, 1, 100, 300_000, 524_288, 1_048_575, 1_048_576, 1_048_577, 2_000_000]));
@@ -507,7 +543,7 @@ const fixtures: Record<string, Record<string, unknown>> = { js: {}, summary: {},
   ];
   const PROGRAMS = ["bash", "/bin/sh", "a b", "it's", "é"];
   const QUERIES = ["", "?tail=1", "?tail=0", "?tail=abc", "?strip=1", "?offset=2", "?cr=1", "?cr=0", "?key=k", "?key=x", "?cwd=/r/o/p", "?cwd=/r", "?cwd=", "?x=1&cr=1"];
-  const WS_QUERIES = ["?cwd=/r/o/p", "?cwd=/srv/new", "?cwd=rel", "?cwd=", "", "?session=a", "?session=b", "?session=", "?session=a&cwd=rel", "?cwd=/r/o/p&cols=100&rows=30", "?cwd=/r/o/p&cols=4&rows=1", "?cwd=/r/o/p&cols=abc", "?cwd=/r/o/p&cols=99999999999999999999", "?cwd=/r/o/p&key=k", "?cwd=/r/o/p%20q"];
+  const WS_QUERIES = ["?cwd=/r/o/p", "?cwd=/srv/new", "?cwd=rel", "?cwd=", "", "?session=a", "?session=b", "?session=", "?session=a&cwd=rel", "?cwd=/r/o/p&cols=100&rows=30", "?cwd=/r/o/p&cols=4&rows=1", "?cwd=/r/o/p&cols=abc", "?cwd=/r/o/p&cols=99999999999999999999", "?cwd=/r/o/p&key=k", "?cwd=/r/o/p%20q", "?cwd=/srv/new&rows=", "?session=a&cols=x", "?cwd=/r/o/p&cols=65536&rows=65535", "?cwd=/r/o/p&rows=%2B30x"];
   const MESSAGES = [
     '{"type":"resize","cols":100,"rows":30}', '{"type":"resize","cols":"90","rows":20.9}', '{"type":"resize","cols":1,"rows":1}', '{"type":"resize","cols":0,"rows":5}',
     '{"type":"resize","cols":"x","rows":5}', '{"type":"resize","cols":[5],"rows":5}', '{"type":"resize","cols":true,"rows":3}',
@@ -544,7 +580,7 @@ const fixtures: Record<string, Record<string, unknown>> = { js: {}, summary: {},
     record.git = GIT;
     record.sendResults = [];
     record.env = { PATH: "/usr/bin", HOME: "/home/u", SECRET: "s", LC_X: "1" };
-    for (const [name, value] of [["SHELL", pick(r, ["/bin/sh", "", undefined, "/bin/zsh"])], ["WTX_DEFAULT_CWD", pick(r, [undefined, undefined, "/w", "rel", ""])], ["PROMPT_COMMAND", pick(r, [undefined, "pc"])]] as const) {
+    for (const [name, value] of [["SHELL", pick(r, ["/bin/sh", "", undefined, "/bin/zsh", "/bin/no-such-sh"])], ["WTX_DEFAULT_CWD", pick(r, [undefined, undefined, "/w", "rel", ""])], ["PROMPT_COMMAND", pick(r, [undefined, "pc"])]] as const) {
       if (value !== undefined) record.env[name] = value;
     }
     record.cwd = pick(r, ["/srv", "/r/o/p"]);
@@ -664,7 +700,7 @@ const fixtures: Record<string, Record<string, unknown>> = { js: {}, summary: {},
           record.sendResults[id] = value;
         } else {
           const name = pick(r, ["SHELL", "WTX_DEFAULT_CWD", "PROMPT_COMMAND"]);
-          const value = pick(r, [undefined, "", "/bin/bash", "/srv/d", "x"]);
+          const value = pick(r, [undefined, "", "/bin/bash", "/srv/d", "x", "/bin/no-such-sh"]);
           event = { env: { name, value: value ?? null } };
           if (value === undefined) delete record.env[name];
           else record.env[name] = value;
@@ -681,9 +717,10 @@ const fixtures: Record<string, Record<string, unknown>> = { js: {}, summary: {},
     effects = [];
     captureConsole();
     for (const terminal of record.terminals) terminal.kill();
-    releaseConsole();
     record.terminals = [];
+    // (wtx passes on the end of a program it did not kill in a microtask.)
     await pause(10);
+    releaseConsole();
     scenarios.push({ config: { accessKey: config.TERMINAL_ACCESS_KEY ?? "", repoBase: config.WTX_REPO_BASE ?? "" }, startUp, start: { env: startEnv, cwd: record.cwd }, events });
     void latin1;
   }
