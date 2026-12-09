@@ -810,7 +810,8 @@ export function startTerminalWS() {
     },
   });
 
-  console.log(`Terminal WS server listening on port ${PORT}`);
+  // The port bound: TERMINAL_WS_PORT=0 lets the system pick one.
+  console.log(`Terminal WS server listening on port ${server.port}`);
   return server;
 }
 
