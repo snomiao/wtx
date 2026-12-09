@@ -669,8 +669,12 @@ export function startTerminalWS() {
         const session = sessions.get(decodeURIComponent(gitMatch[1]));
         if (!session) return new Response("session not found", { status: 404 });
         const cwd = session.cwd;
+        // git runs what the session's repository configures (core.fsmonitor),
+        // and the session can write that: so git gets no more of the server's
+        // environment than the session does.
+        const env = scrubSecrets(process.env);
         const git = (...args: string[]) =>
-          Bun.spawn(["git", "-C", cwd, ...args], { stdout: "pipe", stderr: "pipe" });
+          Bun.spawn(["git", "-C", cwd, ...args], { env, stdout: "pipe", stderr: "pipe" });
         const [branchProc, porcelainProc, abProc] = [
           git("branch", "--show-current"),
           git("status", "--porcelain"),

@@ -16,7 +16,7 @@ bunx @snomiao/wtx
 
 サーバーを起動する。設定は環境変数で行う。`--help`（`-h`）と `--version`（`-v`）は表示して終了し、サーバーは起動しない。その他の引数は無視される。
 
-セッションのプログラムには、サーバーの環境変数のうち `src/server.ts` の許可リスト（`ALLOW_ENV_NAMES`、`ALLOW_ENV_PREFIXES`）にあるものと wtx 自身が設定するもの（`TERM`、`LANG`、`ZDOTDIR` など）だけが渡る。`TERMINAL_ACCESS_KEY` などの秘密は渡らない。
+セッションのプログラムには、サーバーの環境変数のうち `src/server.ts` の許可リスト（`ALLOW_ENV_NAMES`、`ALLOW_ENV_PREFIXES`）にあるものと wtx 自身が設定するもの（`TERM`、`LANG`、`ZDOTDIR` など）だけが渡る。`TERMINAL_ACCESS_KEY` などの秘密は渡らない。`GET /sessions/:key/git` がセッションの cwd で実行する git にも同じものだけが渡る。
 
 ## 環境変数
 
@@ -134,7 +134,7 @@ cwd 配下のセッションのターミナル出力をレンダリングして�
 
 ### `GET /sessions/:key/git`
 
-セッションの cwd で `git status` 系コマンドを実行して結果を返す。
+セッションの cwd で `git status` 系コマンドを実行して結果を返す。git の環境変数はセッションと同じく許可リストのものだけ（リポジトリの設定する `core.fsmonitor` などにサーバーの秘密が渡らないように）。
 
 ```json
 {

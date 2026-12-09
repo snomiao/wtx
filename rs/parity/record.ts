@@ -117,8 +117,9 @@ serverSource = patch(serverSource, "hostname()", `${R}.hostname`, 2);
 serverSource = patch(serverSource, 'import("@xterm/headless")', 'import("@xterm/headless-is-not-loaded-by-the-recorder")');
 serverSource = patch(serverSource, "if (!existsSync(resolved)) mkdirSync(resolved, { recursive: true });", `if (!${R}.exists(resolved)) ${R}.mkdir(resolved);`);
 // The allow-list as Linux and macOS apply it (on Windows, without regard to
-// case: server.json's scrubSecrets has both).
-serverSource = patch(serverSource, "scrubSecrets(process.env)", `scrubSecrets(${R}.env, "linux")`);
+// case: server.json's scrubSecrets has both): a session's environment, and
+// git's (the stand-in for Bun.spawn records no environment).
+serverSource = patch(serverSource, "scrubSecrets(process.env)", `scrubSecrets(${R}.env, "linux")`, 2);
 serverSource = patch(serverSource, "process.env.PROMPT_COMMAND", `${R}.env.PROMPT_COMMAND`, 2);
 serverSource = patch(serverSource, "process.env.SHELL", `${R}.env.SHELL`, 2);
 serverSource = patch(serverSource, "process.env.WTX_DEFAULT_CWD", `${R}.env.WTX_DEFAULT_CWD`);

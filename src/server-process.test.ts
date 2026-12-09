@@ -3,7 +3,7 @@
 // own, driven over HTTP and WebSocket.
 import { afterEach, describe, expect, test } from "bun:test";
 import type { Subprocess } from "bun";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import pkg from "../package.json" with { type: "json" };
@@ -40,9 +40,13 @@ function baseEnv(dir: string): Record<string, string> {
   return { ...env, TERMINAL_WS_PORT: "0", TERMINAL_WS_HOST: "127.0.0.1", TMPDIR: dir, TEMP: dir, TMP: dir };
 }
 
-/** Runs `bun wtx.mjs` with these variables and arguments until it says where it listens. */
-async function startWtx(env: Record<string, string> = {}): Promise<Wtx> {
+/**
+ * Runs `bun wtx.mjs` with these variables until it says where it listens, in
+ * a temp directory that holds these files (a .env, which bun reads).
+ */
+async function startWtx(env: Record<string, string> = {}, files: Record<string, string> = {}): Promise<Wtx> {
   const dir = mkdtempSync(join(tmpdir(), "wtx-test-"));
+  for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text);
   const proc = Bun.spawn([process.execPath, WTX], {
     cwd: dir,
     env: { ...baseEnv(dir), ...env },
@@ -107,28 +111,60 @@ function socket(wtx: Wtx, query: string) {
 describe("a session's environment", () => {
   // bun-pty 0.4 started a program with the server's own environment and the
   // allow-list's map on top, so the list kept nothing out.
-  test("holds only the allowed variables of the server's environment", async () => {
-    const wtx = await startWtx({
-      TERMINAL_ACCESS_KEY: "key-that-must-stay-in-the-server",
-      WTX_TEST_SECRET: "secret-that-must-stay-in-the-server",
-      OPENAI_API_KEY: "another-secret-value",
-      LC_WTX_TEST: "allowed-by-prefix",
-      EDITOR: "allowed-by-name",
-    });
-    const program = [process.execPath, "-e", "process.stdout.write('ENV' + JSON.stringify(process.env) + 'END')"];
-    const res = await wtx.post("/sessions/env", JSON.stringify({ cmd: program, cwd: wtx.dir }));
+  test("holds only the allowed variables of the server's environment and .env", async () => {
+    const wtx = await startWtx(
+      {
+        TERMINAL_ACCESS_KEY: "key-that-must-stay-in-the-server",
+        WTX_TEST_SECRET: "secret-that-must-stay-in-the-server",
+        OPENAI_API_KEY: "another-secret-that-must-stay-in-the-server",
+        LC_WTX_TEST: "allowed-by-prefix",
+        EDITOR: "allowed-by-name",
+      },
+      { ".env": "WTX_DOTENV_SECRET=dotenv-secret-that-must-stay-in-the-server\nLC_WTX_DOTENV=allowed-from-dotenv\n" },
+    );
+    // The program says which names it got, a few values, and whether any
+    // value holds a secret: never the values of the rest, which are the
+    // allowed ones of whoever runs the tests.
+    const report = `const env = process.env; process.stdout.write('ENV' + JSON.stringify({
+      names: Object.keys(env),
+      picked: [env.LC_WTX_TEST, env.EDITOR, env.LC_WTX_DOTENV, env.TERM],
+      leaked: Object.values(env).some((v) => String(v).includes('must-stay-in-the-server')),
+    }) + 'END')`;
+    // Not where the .env is, which the program's own bun would read.
+    const cwd = join(wtx.dir, "session");
+    const res = await wtx.post("/sessions/env", JSON.stringify({ cmd: [process.execPath, "-e", report], cwd }));
     expect(res.status).toBe(201);
     const text = await bufferUntil(wtx, "env", (t) => t.includes("END"));
-    const env: Record<string, string> = JSON.parse(text.slice(text.indexOf("ENV") + 3, text.indexOf("END")));
-    expect(env.LC_WTX_TEST).toBe("allowed-by-prefix");
-    expect(env.EDITOR).toBe("allowed-by-name");
-    expect(env.TERM).toBe("xterm-256color");
-    for (const name of ["TERMINAL_ACCESS_KEY", "WTX_TEST_SECRET", "OPENAI_API_KEY", "TERMINAL_WS_PORT"]) {
-      expect(env[name]).toBeUndefined();
-    }
-    const values = Object.values(env).join("\n");
-    expect(values).not.toContain("must-stay-in-the-server");
-    expect(values).not.toContain("another-secret-value");
+    const got = JSON.parse(text.slice(text.indexOf("ENV") + 3, text.indexOf("END")));
+    expect(got.picked).toEqual(["allowed-by-prefix", "allowed-by-name", "allowed-from-dotenv", "xterm-256color"]);
+    const kept = ["TERMINAL_ACCESS_KEY", "WTX_TEST_SECRET", "OPENAI_API_KEY", "WTX_DOTENV_SECRET", "TERMINAL_WS_PORT"];
+    expect(got.names.filter((name: string) => kept.includes(name))).toEqual([]);
+    expect(got.leaked).toBe(false);
+  });
+
+  // git runs what the session's repository configures, here core.fsmonitor,
+  // which `git status` runs.
+  const git = Bun.which("git");
+  test.skipIf(!posix || !git)("GET /sessions/:key/git gives git no more of it than a session gets", async () => {
+    const wtx = await startWtx({ TERMINAL_ACCESS_KEY: "key-that-must-stay-in-the-server", LC_WTX_TEST: "allowed-by-prefix" });
+    const repo = join(wtx.dir, "repo");
+    mkdirSync(repo);
+    const quiet = { cwd: repo, env: { ...process.env, GIT_CONFIG_NOSYSTEM: "1", HOME: wtx.dir } };
+    expect(Bun.spawnSync([git!, "init", "-q", repo], quiet).exitCode).toBe(0);
+    const hook = join(wtx.dir, "fsmonitor.sh");
+    const seen = join(wtx.dir, "fsmonitor-saw");
+    writeFileSync(
+      hook,
+      `#!/bin/sh\nprintf '%s,%s' "\${TERMINAL_ACCESS_KEY:+key}" "\${LC_WTX_TEST:+allowed}" > '${seen}'\nexit 1\n`,
+    );
+    chmodSync(hook, 0o755);
+    expect(Bun.spawnSync([git!, "-C", repo, "config", "core.fsmonitor", hook], quiet).exitCode).toBe(0);
+    const program = JSON.stringify({ cmd: [process.execPath, "-e", "setTimeout(() => {}, 30000)"], cwd: repo });
+    expect((await wtx.post("/sessions/g", program)).status).toBe(201);
+    const res = await wtx.get("/sessions/g/git");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ staged: 0, unstaged: 0 });
+    expect(readFileSync(seen, "utf8")).toBe(",allowed");
   });
 
   test("bun-pty takes a session's environment as given, and keeps output written before anyone listens", async () => {
@@ -174,6 +210,22 @@ describe("cols and rows of a WebSocket", () => {
     const deadline = Date.now() + 5000;
     while (!frames.some((f) => f.startsWith('{"type":"size"')) && Date.now() < deadline) await Bun.sleep(10);
     expect(frames).toContain('{"type":"size","cols":10,"rows":100}');
+    ws.close();
+  });
+
+  test("resize messages that are no size leave the session's size, and the server keeps running", async () => {
+    const wtx = await startWtx();
+    const program = JSON.stringify({ cmd: [process.execPath, "-e", "setTimeout(() => {}, 30000)"], cwd: wtx.dir, cols: 90, rows: 30 });
+    expect((await wtx.post("/sessions/k", program)).status).toBe(201);
+    const { ws, opened } = socket(wtx, "?session=k&cols=90&rows=30");
+    await opened;
+    // As JSON text: 1e400 is read as Infinity.
+    for (const [cols, rows] of [['"abc"', "30"], ["90", '"abc"'], ["1e400", "30"], ["90", "{}"], ["[1,2]", "30"]]) {
+      ws.send(`{"type":"resize","cols":${cols},"rows":${rows}}`);
+    }
+    await Bun.sleep(300);
+    expect(wtx.proc.exitCode).toBeNull();
+    expect(await (await wtx.get("/sessions")).json()).toMatchObject([{ key: "k", cols: 90, rows: 30 }]);
     ws.close();
   });
 
