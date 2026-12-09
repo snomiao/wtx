@@ -169,7 +169,11 @@ function freePort() {
   });
 }
 
-const port = await freePort();
+// The port the server is given, and then the one it says it bound: the
+// same, but for TERMINAL_WS_PORT=0, where the system picks one (the
+// start-up line names the port bound). Requests go to it, and it is
+// printed as <PORT>.
+let port = await freePort();
 // A key no one else knows, for a case whose server listens on every
 // interface: `{SECRET}` in a variable of the case stands for it.
 const secret = crypto.randomBytes(16).toString("hex");
@@ -362,6 +366,10 @@ async function until(test, timeout) {
 }
 
 const listening = await until(() => /Terminal WS server listening on port .*\n/.test(stdoutText()), 15000);
+{
+  const bound = Number(/Terminal WS server listening on port (\d+)\n/.exec(stdoutText())?.[1]);
+  if (bound > 0) port = bound;
+}
 
 // ── HTTP ────────────────────────────────────────────────────────────────────
 

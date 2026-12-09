@@ -695,7 +695,8 @@ add("v-buffer: output that is not UTF-8", [
 add("v-buffer: wide characters on the screen", [create("k", say("日本語のテキスト😀😀😀abc\\n\\u00e9\\u0301x\\n"), { cols: 12, rows: 6 }), wait("k", "x\r\n"), { http: "GET /sessions/k/buffer?strip=1" }, { http: "GET /sessions/k/buffer?tail=2" }]);
 add("v-summary: a trailing slash and an encoded directory", [create("k", say("⏺ Done?§\\n"), { cwd: "<CWD>/x y" }), wait("k", "§"), { http: "GET /summary?cwd=<CWD>/x%20y/" }, { http: "GET /summary?cwd=<CWD>/x+y" }, { http: "GET /summary?cwd=<CWD>/x%20y" }]);
 add("v-status: WTX_REPO_BASE with a trailing slash", [create("k", QUIET, { cwd: "<ROOT>/repos/me/proj" }), { http: "GET /status/me/proj" }, { http: "GET /status/me/proj/" }], { env: { WTX_REPO_BASE: "<ROOT>/repos/" } });
-add("v-start: TERMINAL_WS_PORT 0 listens somewhere", [], { env: { TERMINAL_WS_PORT: "0" } });
+// (The driver follows the port the start-up line names.)
+add("v-start: TERMINAL_WS_PORT 0 listens somewhere", [LIST], { env: { TERMINAL_WS_PORT: "0" } });
 add("v-start: TERMINAL_WS_PORT with a leading zero", [LIST], { env: { TERMINAL_WS_PORT: "0{PORT}" } });
 add("v-start: TERMINAL_WS_HOST localhost", [LIST], { env: { TERMINAL_WS_HOST: "localhost" } });
 add("v-start: TERMINAL_WS_HOST 127.1", [LIST], { env: { TERMINAL_WS_HOST: "127.1" } });

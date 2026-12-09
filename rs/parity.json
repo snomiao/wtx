@@ -3062,7 +3062,7 @@
    "name": "v-start: TERMINAL_WS_PORT 0 listens somewhere",
    "args": [],
    "env": {
-    "PARITY_STEPS": "[]",
+    "PARITY_STEPS": "[{\"http\":\"GET /sessions\"}]",
     "TERMINAL_WS_PORT": "0"
    },
    "handback": "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)"
