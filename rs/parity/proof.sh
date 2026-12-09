@@ -19,8 +19,7 @@
 #      it and prints all it saw (the binary hands back to the package here,
 #      WTX_PACKAGE_ROOT); then the binary alone against the runner's
 #      stand-in package, which fails unless exactly the cases marked
-#      "handback" for this system reach the JavaScript: today all of them,
-#      on every system. PARITY_LANES lanes (3 by default: each case keeps a
+#      "handback" for this system reach the JavaScript. PARITY_LANES lanes (3 by default: each case keeps a
 #      server, its sessions and bun busy, and Windows could not start new
 #      processes with 8);
 #   3. cargo test in rs/: the modules against what the TypeScript answered
