@@ -127,6 +127,7 @@ interface PtyHandle {
   resize(cols: number, rows: number): void;
   kill(): void;
   onData(cb: (data: Uint8Array) => void): void;
+  /** Once, after all the program's output (see spawnPty). */
   onExit(cb: () => void): void;
 }
 
@@ -301,6 +302,15 @@ function spawnPty(
     },
   });
 
+  // bun-pty keeps what the program writes before anyone listens and hands it
+  // to the first onData listener in a microtask (0.6.1 and later; before, it
+  // was lost). Its read loop can see that output and the program's end in
+  // one go, and then reports the end first: so the end of a program that
+  // ended by itself is passed on in a microtask too, after that output.
+  // A kill is reported at once, as bun-pty does it. And bun-pty reports an
+  // end again when a program that had ended is killed (DELETE, or a new
+  // session under its key): passed on once.
+  let killed = false;
   return {
     write(data) {
       pty.write(typeof data === "string" ? data : new TextDecoder().decode(data));
@@ -309,13 +319,20 @@ function spawnPty(
       pty.resize(cols, rows);
     },
     kill() {
+      killed = true;
       pty.kill();
     },
     onData(cb) {
       pty.onData((str: string) => cb(new TextEncoder().encode(str)));
     },
     onExit(cb) {
-      pty.onExit(cb);
+      let ended = false;
+      pty.onExit(() => {
+        if (ended) return;
+        ended = true;
+        if (killed) cb();
+        else queueMicrotask(cb);
+      });
     },
   };
 }

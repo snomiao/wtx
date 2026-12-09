@@ -219,6 +219,52 @@ describe("POST /sessions/:key", () => {
   });
 });
 
+describe("a session's first output", () => {
+  // A program that writes and ends at once, many times over: bun-pty 0.4
+  // lost what came before wtx listened (about 4 in 700 sessions), and 0.6
+  // reports the end of such a program before that output (about 1 in 5).
+  test.skipIf(!posix)("arrives whole, before the session's end", async () => {
+    const wtx = await startWtx();
+    const keys = Array.from({ length: 24 }, (_, i) => `fast${i}`);
+    await Promise.all(
+      keys.map(async (key) => {
+        const res = await wtx.post(`/sessions/${key}`, JSON.stringify({ cmd: ["/bin/echo", `out-of-${key}`], cwd: wtx.dir }));
+        expect(res.status).toBe(201);
+      }),
+    );
+    for (const key of keys) {
+      const text = await bufferUntil(wtx, key, (t) => t.includes("[session ended]"));
+      expect(text).toBe(`out-of-${key}\r\n${ENDED}`);
+    }
+  });
+});
+
+describe("the end of a session", () => {
+  test("is reported once when a session that had ended is deleted or replaced", async () => {
+    const wtx = await startWtx();
+    const program = JSON.stringify({ cmd: [process.execPath, "-e", "process.stdout.write('bye')"], cwd: wtx.dir });
+    expect((await wtx.post("/sessions/k", program)).status).toBe(201);
+    await bufferUntil(wtx, "k", (t) => t.includes("[session ended]"));
+    // A client of the ended session gets its replay, and then whatever
+    // happens to the session it is attached to.
+    const { frames, opened } = socket(wtx, "?session=k");
+    await opened;
+    expect((await fetch(`http://127.0.0.1:${wtx.port}/sessions/k`, { method: "DELETE" })).status).toBe(200);
+    await Bun.sleep(200);
+    expect(frames.join("").split("[session ended]").length - 1).toBe(1);
+    expect(wtx.stdout().split("PTY exited").length - 1).toBe(1);
+
+    expect((await wtx.post("/sessions/k", program)).status).toBe(201);
+    await bufferUntil(wtx, "k", (t) => t.includes("[session ended]"));
+    expect(wtx.stdout().split("PTY exited").length - 1).toBe(2);
+    const stays = JSON.stringify({ cmd: [process.execPath, "-e", "setTimeout(() => {}, 30000)"], cwd: wtx.dir });
+    expect((await wtx.post("/sessions/k", stays)).status).toBe(201);
+    await Bun.sleep(200);
+    expect(wtx.stdout()).toContain("replacing existing session k");
+    expect(wtx.stdout().split("PTY exited").length - 1).toBe(2);
+  });
+});
+
 describe("the start-up line", () => {
   test("names the port bound, also for TERMINAL_WS_PORT=0", async () => {
     const wtx = await startWtx();
