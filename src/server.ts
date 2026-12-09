@@ -132,7 +132,11 @@ interface PtyHandle {
  * Allow-list of environment variables that may be inherited by user-facing
  * PTY sessions. Anything not on this list (by exact name OR by prefix) is
  * dropped before spawning a shell, so secrets loaded into the terminal-ws
- * process from .env / .env.local cannot leak.
+ * process from .env / .env.local cannot leak, and neither can those of the
+ * environment the server was started with (TERMINAL_ACCESS_KEY, tokens).
+ * What spawnPty hands bun-pty is a session's whole environment: bun-pty 0.5
+ * and later start the program with that map alone (0.4 put it on top of
+ * the server's own environment, so the list kept nothing out).
  *
  * If you add a variable to .env that genuinely needs to reach user shells,
  * add its name (or a safe prefix) here AND mirror the change in
@@ -214,6 +218,14 @@ const ALLOW_ENV_NAMES = new Set<string>([
   "PROCESSOR_IDENTIFIER",
   "PROCESSOR_LEVEL",
   "PROCESSOR_REVISION",
+  // More of Windows' own, which programs read now that a session gets only
+  // what this list lets through: no credentials among them.
+  "ALLUSERSPROFILE",
+  "PUBLIC",
+  "CommonProgramFiles",
+  "CommonProgramFiles(x86)",
+  "CommonProgramW6432",
+  "PSModulePath",
   // Codehost own ports/config that the shell might want to display in prompts
   "CODEHOST",
   "CODEHOST_ROOT",
@@ -236,10 +248,20 @@ const ALLOW_ENV_PREFIXES = [
   "SSH_", // SSH_CLIENT, SSH_CONNECTION, SSH_TTY (already covers SSH_AUTH_SOCK)
 ];
 
-function scrubSecrets(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  const out: NodeJS.ProcessEnv = {};
+// Windows treats the names of variables without regard to case (its PATH is
+// `Path`, WINDIR is `windir`), and so does the list there.
+const ALLOW_ENV_NAMES_ANY_CASE = new Set([...ALLOW_ENV_NAMES].map((name) => name.toUpperCase()));
+const ALLOW_ENV_PREFIXES_ANY_CASE = ALLOW_ENV_PREFIXES.map((prefix) => prefix.toUpperCase());
+
+function scrubSecrets(env: NodeJS.ProcessEnv, platform: string = process.platform): Record<string, string> {
+  const anyCase = platform === "win32";
+  const names = anyCase ? ALLOW_ENV_NAMES_ANY_CASE : ALLOW_ENV_NAMES;
+  const prefixes = anyCase ? ALLOW_ENV_PREFIXES_ANY_CASE : ALLOW_ENV_PREFIXES;
+  const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(env)) {
-    if (ALLOW_ENV_NAMES.has(k) || ALLOW_ENV_PREFIXES.some((p) => k.startsWith(p))) {
+    if (v === undefined) continue;
+    const name = anyCase ? k.toUpperCase() : k;
+    if (names.has(name) || prefixes.some((p) => name.startsWith(p))) {
       out[k] = v;
     }
   }

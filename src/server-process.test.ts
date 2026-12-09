@@ -104,6 +104,40 @@ function socket(wtx: Wtx, query: string) {
   return { ws, frames, closed, opened };
 }
 
+describe("a session's environment", () => {
+  // bun-pty 0.4 started a program with the server's own environment and the
+  // allow-list's map on top, so the list kept nothing out.
+  test("holds only the allowed variables of the server's environment", async () => {
+    const wtx = await startWtx({
+      TERMINAL_ACCESS_KEY: "key-that-must-stay-in-the-server",
+      WTX_TEST_SECRET: "secret-that-must-stay-in-the-server",
+      OPENAI_API_KEY: "another-secret-value",
+      LC_WTX_TEST: "allowed-by-prefix",
+      EDITOR: "allowed-by-name",
+    });
+    const program = [process.execPath, "-e", "process.stdout.write('ENV' + JSON.stringify(process.env) + 'END')"];
+    const res = await wtx.post("/sessions/env", JSON.stringify({ cmd: program, cwd: wtx.dir }));
+    expect(res.status).toBe(201);
+    const text = await bufferUntil(wtx, "env", (t) => t.includes("END"));
+    const env: Record<string, string> = JSON.parse(text.slice(text.indexOf("ENV") + 3, text.indexOf("END")));
+    expect(env.LC_WTX_TEST).toBe("allowed-by-prefix");
+    expect(env.EDITOR).toBe("allowed-by-name");
+    expect(env.TERM).toBe("xterm-256color");
+    for (const name of ["TERMINAL_ACCESS_KEY", "WTX_TEST_SECRET", "OPENAI_API_KEY", "TERMINAL_WS_PORT"]) {
+      expect(env[name]).toBeUndefined();
+    }
+    const values = Object.values(env).join("\n");
+    expect(values).not.toContain("must-stay-in-the-server");
+    expect(values).not.toContain("another-secret-value");
+  });
+
+  test("bun-pty takes a session's environment as given, and keeps output written before anyone listens", async () => {
+    const { version } = await import("bun-pty/package.json");
+    expect(Bun.semver.satisfies(version, ">=0.6.1")).toBe(true);
+    expect(Bun.semver.satisfies("0.6.0", pkg.dependencies["bun-pty"])).toBe(false);
+  });
+});
+
 describe("the start-up line", () => {
   test("names the port bound, also for TERMINAL_WS_PORT=0", async () => {
     const wtx = await startWtx();
