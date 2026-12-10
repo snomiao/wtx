@@ -335,6 +335,22 @@ describe("requests bun's own URL parsing cannot take", () => {
     expect(tail.status).toBe(200);
   });
 
+  test.skipIf(!posix)("a screen xterm throws on is answered stripped, the server lives on, and xterm logs nothing", async () => {
+    const wtx = await startWtx();
+    // ED 1 with the cursor at the bottom right of a fresh screen (xterm reads
+    // a line that is not there), and a DEL (which xterm logs as an error).
+    const cmd = ["/bin/sh", "-c", "printf 'abc\\033[24;80H\\033[1Jxyz\\177.'; sleep 5"];
+    expect((await wtx.post("/sessions/k", JSON.stringify({ cmd }))).status).toBe(201);
+    await bufferUntil(wtx, "k", (text) => text.endsWith("."));
+    const res = await wtx.get("/sessions/k/buffer?strip=1");
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe("abcxyz.");
+    expect((await wtx.get("/sessions/k/buffer?tail=1")).status).toBe(200);
+    expect((await wtx.get("/sessions")).status).toBe(200);
+    wtx.proc.kill();
+    expect(await new Response(wtx.proc.stderr).text()).toBe("");
+  });
+
   test("a body JavaScript cannot make a number of answers 500, not the error page", async () => {
     const wtx = await startWtx();
     const res = await fetch(`http://127.0.0.1:${wtx.port}/sessions/k`, {

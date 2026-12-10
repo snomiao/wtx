@@ -100,7 +100,7 @@ pub fn negotiate_size(caps: &[TermSize], current: TermSize) -> TermSize {
     if !cols.is_finite() || !rows.is_finite() {
         return current;
     }
-    TermSize { cols: js_max(MIN_COLS, cols.floor()), rows: js_max(MIN_ROWS, rows.floor()) }
+    TermSize { cols: js_min(MAX_SIZE, js_max(MIN_COLS, cols.floor())), rows: js_min(MAX_SIZE, js_max(MIN_ROWS, rows.floor())) }
 }
 
 /// `setClientCap(ws, cols, rows)`: a client's own size, at least 10 x 2

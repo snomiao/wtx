@@ -37,11 +37,23 @@ async function renderTerminalBuffer(
 ): Promise<string> {
   try {
     const { Terminal } = await import("@xterm/headless");
+    // The cells a render may keep, screen and scrollback (xterm keeps 12 bytes
+    // a cell: 768 MB at most). A larger screen is stripped instead, and the
+    // scrollback is cut to what fits.
+    const RENDER_MAX_CELLS = 2 ** 26;
+    if (cols * rows > RENDER_MAX_CELLS) throw new RangeError("screen too large to render");
     // scrollback must hold at least tailN+offsetN lines so slice works correctly.
     // cat (tailN==0 && offsetN==0): large scrollback for full history.
-    const scrollback = tailN > 0 || offsetN > 0 ? tailN + offsetN + rows : 50000;
-    const term = new Terminal({ cols, rows, scrollback, allowProposedApi: true });
-    await new Promise<void>((resolve) => term.write(data, resolve));
+    const scrollback = Math.min(tailN > 0 || offsetN > 0 ? tailN + offsetN + rows : 50000, Math.floor(RENDER_MAX_CELLS / cols) - rows);
+    // logLevel "off": xterm logs a parsing error to the server's stderr for a
+    // DEL (0x7f) it is given, on every render of such output.
+    const term = new Terminal({ cols, rows, scrollback, allowProposedApi: true, logLevel: "off" });
+    // Written synchronously, inside this try: an exception of xterm's while it
+    // parses (ED 1 with the cursor at the bottom right of a fresh screen) is
+    // thrown from term.write's timer, outside the try, and ends the server.
+    // term.write parses a single write in one go too; writeSync is the
+    // terminal core's own method for that.
+    (term as unknown as { _core: { writeSync(data: Uint8Array): void } })._core.writeSync(data);
     const buf = term.buffer.active;
     const lines: string[] = [];
     for (let i = 0; i < buf.length; i++) {
@@ -522,7 +534,10 @@ export function negotiateSize(caps: Iterable<TermSize>, current: TermSize): Term
     rows = Math.min(rows, c.rows);
   }
   if (!Number.isFinite(cols) || !Number.isFinite(rows)) return current;
-  return { cols: Math.max(MIN_COLS, Math.floor(cols)), rows: Math.max(MIN_ROWS, Math.floor(rows)) };
+  return {
+    cols: Math.min(MAX_SIZE, Math.max(MIN_COLS, Math.floor(cols))),
+    rows: Math.min(MAX_SIZE, Math.max(MIN_ROWS, Math.floor(rows))),
+  };
 }
 
 /** A client's own terminal size, as it last reported it. */
