@@ -69,12 +69,12 @@ pub fn validate_cwd(raw: Option<&str>, exists: impl Fn(&str) -> bool) -> Result<
 }
 
 /// `sessionSize(value, min)`: the cols or rows a session is made with, at
-/// least `min`; `None` for NaN, the infinities and anything above
-/// MAX_SIZE, which the server refuses (bun-pty cannot start a program at
-/// such a size, and a WebSocket's open handler that throws ends the
-/// server).
+/// least `min` and without a fraction; `None` for NaN, the infinities and
+/// anything above MAX_SIZE, which the server refuses (bun-pty cannot start
+/// a program at such a size, and a WebSocket's open handler that throws
+/// ends the server).
 pub fn session_size(value: f64, min: f64) -> Option<f64> {
-    (value.is_finite() && value <= MAX_SIZE).then(|| js_max(min, value))
+    (value.is_finite() && value <= MAX_SIZE).then(|| js_max(min, value).floor())
 }
 
 /// A terminal size, in JavaScript numbers.

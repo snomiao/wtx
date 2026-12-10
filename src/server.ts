@@ -472,11 +472,13 @@ function validateCwd(raw: string | null): string {
  * PTY takes: bun-pty cannot start a program at such a size (`cols=abc`, an
  * empty `cols=`, `cols=2147483648`), and a WebSocket's open handler that
  * throws ends the whole server. Below the least it is raised to it, as
- * before.
+ * before, and a fraction is dropped, as bun-pty drops it for the PTY:
+ * @xterm/headless never finished writing to a terminal of 3.5 rows, so
+ * `?tail=`, `?offset=` and `/summary` never answered for such a session.
  */
 function sessionSize(value: number, min: number): number | null {
   if (!Number.isFinite(value) || value > MAX_SIZE) return null;
-  return Math.max(min, value);
+  return Math.floor(Math.max(min, value));
 }
 
 /**

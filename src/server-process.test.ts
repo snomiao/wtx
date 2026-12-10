@@ -323,6 +323,18 @@ describe("requests bun's own URL parsing cannot take", () => {
     expect(await (await wtx.get("/sessions")).json()).toEqual([]);
   });
 
+  test("a fractional size is dropped, and the screen of such a session is answered", async () => {
+    const wtx = await startWtx();
+    const res = await fetch(`http://127.0.0.1:${wtx.port}/sessions/k`, {
+      method: "POST",
+      body: JSON.stringify({ cmd: ["/bin/sh", "-c", "printf 'abc'; sleep 5"], cols: 10.7, rows: 3.5 }),
+    });
+    expect(res.status).toBe(201);
+    expect(((await res.json()) as { rows: number }).rows).toBe(3);
+    const tail = await fetch(`http://127.0.0.1:${wtx.port}/sessions/k/buffer?tail=2`, { signal: AbortSignal.timeout(5000) });
+    expect(tail.status).toBe(200);
+  });
+
   test("a body JavaScript cannot make a number of answers 500, not the error page", async () => {
     const wtx = await startWtx();
     const res = await fetch(`http://127.0.0.1:${wtx.port}/sessions/k`, {
