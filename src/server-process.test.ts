@@ -302,6 +302,25 @@ describe("requests bun's own URL parsing cannot take", () => {
     expect(answer).toEndWith("\r\n\r\ninvalid request URL");
   });
 
+  test("a cmd or a cwd that is not strings answers 400", async () => {
+    const wtx = await startWtx();
+    const post = (body: unknown) =>
+      fetch(`http://127.0.0.1:${wtx.port}/sessions/k`, { method: "POST", body: JSON.stringify(body) });
+    for (const [body, text] of [
+      [{ cmd: ["/bin/sh", 1] }, 'invalid cmd: ["/bin/sh",1]'],
+      [{ cmd: [[]] }, "invalid cmd: [[]]"],
+      [{ cmd: [null] }, "invalid cmd: [null]"],
+      [{ cwd: 1 }, "invalid cwd: 1"],
+      [{ cwd: ["/tmp"] }, 'invalid cwd: ["/tmp"]'],
+      [{ cwd: false }, "invalid cwd: false"],
+    ] as const) {
+      const res = await post(body);
+      expect(res.status).toBe(400);
+      expect(await res.text()).toBe(text);
+    }
+    expect(await (await wtx.get("/sessions")).json()).toEqual([]);
+  });
+
   test("a body JavaScript cannot make a number of answers 500, not the error page", async () => {
     const wtx = await startWtx();
     const res = await fetch(`http://127.0.0.1:${wtx.port}/sessions/k`, {

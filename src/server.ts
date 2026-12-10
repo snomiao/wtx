@@ -774,6 +774,11 @@ export function startTerminalWS() {
             Array.isArray(body.cmd) && body.cmd.length > 0
               ? body.cmd
               : [process.env.SHELL || "bash"];
+          // bun-pty quotes each item as a string: anything else used to end
+          // in JavaScriptCore's TypeError, or in a session of `''`.
+          if (!cmd.every((item) => typeof item === "string")) {
+            return new Response(`invalid cmd: ${JSON.stringify(body.cmd)}`, { status: 400 });
+          }
           // A number, or what Math.max made a number of before ("100", true).
           const cols = sessionSize(Number(body.cols ?? 80), MIN_COLS);
           const rows = sessionSize(Number(body.rows ?? 24), MIN_ROWS);
@@ -781,9 +786,13 @@ export function startTerminalWS() {
             const name = cols === null ? "cols" : "rows";
             return new Response(`invalid ${name}: ${JSON.stringify(body[name])}`, { status: 400 });
           }
+          const rawCwd: unknown = body.cwd ?? process.env.WTX_DEFAULT_CWD ?? process.cwd();
+          if (typeof rawCwd !== "string") {
+            return new Response(`invalid cwd: ${JSON.stringify(rawCwd)}`, { status: 400 });
+          }
           let cwd: string;
           try {
-            cwd = validateCwd(body.cwd ?? process.env.WTX_DEFAULT_CWD ?? process.cwd());
+            cwd = validateCwd(rawCwd);
           } catch (err) {
             return new Response(err instanceof Error ? err.message : String(err), {
               status: 400,
