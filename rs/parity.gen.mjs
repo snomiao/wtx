@@ -18,17 +18,19 @@
 // (`<BUN> -e …`), or, where wtx starts $SHELL itself, rs/parity/fake-shell.sh
 // copied to <ROOT>/fake-shell.
 //
-// Who answers. The binary hands every invocation back to wtx.mjs, on every
-// system: the server is one process, and it cannot hand a request back once
-// it is listening. A Rust server would have to answer every request as
-// Bun.serve and wtx do, and it cannot yet: the text of a session's screen
-// (?strip=1, tail, offset, /summary) is rendered by @xterm/headless, and
-// some requests are answered in bun's own words (a development error page
-// with the stack, for a key that is not valid percent-encoding). So every case is marked "handback", and the --handback check
-// proves that the binary sends each of them to the JavaScript; the plain run
-// proves that it does so without changing what users see. What is ported is
-// tested beside it, as Rust modules against outputs recorded from the
-// TypeScript (rs/src/testdata, rs/parity/record.ts).
+// Who answers. The server is one process, and it cannot hand a request back
+// once it is listening: so the binary is the server only where it answers
+// every request as wtx.mjs and Bun.serve do (rs/src/serve, on Linux: NATIVE
+// below), and there only for an invocation whose start-up it can follow
+// exactly. Everything else it hands to wtx.mjs before it prints or listens:
+// --help and --version, bun's own variables, .env files and bunfig.toml,
+// FORCE_COLOR and NO_COLOR, a port or host Bun.serve refuses or reads in its
+// own way, a port it cannot bind; each such case says why (whyBack). On
+// macOS and Windows every case is handed back. The --handback check proves
+// that each case goes where it says; the plain run proves that what users see
+// is the same either way. The parts are also tested as Rust modules against
+// outputs recorded from the TypeScript and from bun (rs/src/testdata:
+// rs/parity/record.ts, render.ts, wire.ts).
 //
 // That includes the runs that rustify's npm launcher starts under bun (the
 // first after an install, and every run where it cannot link): the "v-install"
@@ -52,8 +54,43 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const OUT = path.join(HERE, "parity.json");
 const flags = new Set(process.argv.slice(2));
 
-const BACK = "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)";
+// The systems where the binary is the server (rs/src/serve): there a case is
+// answered by it unless plan() in rs/src/serve/mod.rs hands it back, for the
+// reason whyBack finds in the case (or `o.back`, where the case's setup
+// decides); everywhere else every case is handed back.
+const NATIVE = new Set(["linux"]);
+const BACK = "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)";
 const cases = [];
+
+/** Whether text is JSON as bun reads package.json and tsconfig.json (plan() reads them strictly). */
+function isJson(text) {
+  try {
+    JSON.parse(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Why plan() hands a case back to wtx.mjs where the binary is the server, or null. */
+function whyBack(testCase) {
+  const env = testCase.env;
+  const set = (name) => typeof env[name] === "string";
+  const files = testCase.files || {};
+  if (set("WTX_NO_NATIVE")) return "WTX_NO_NATIVE is set: the binary hands every invocation to wtx.mjs";
+  if (testCase.args.some((a) => ["--help", "-h", "--version", "-v"].includes(a))) return "src/cli-info.ts answers --help and --version";
+  if (Object.keys(env).some((n) => /^(BUN_|NODE_|JSC_|MIMALLOC_|ICU_|UV_)/.test(n) && n !== "BUN_INSTALL" && set(n))) return "bun reads variables of its own (BUN_OPTIONS, NODE_ENV): wtx.mjs runs under them";
+  if (set("FORCE_COLOR") || (testCase.tty && set("NO_COLOR"))) return "bun colours console.error by rules of its own for FORCE_COLOR and NO_COLOR";
+  if (Object.keys(files).some((f) => /^\.env(\.(local|development|production|test)(\.local)?)?$/.test(f) || f === "bunfig.toml")) return "bun loads .env files and bunfig.toml before wtx.mjs runs";
+  if (Object.entries(files).some(([f, text]) => ["package.json", "tsconfig.json", "jsconfig.json"].includes(f) && !isJson(text))) return "bun fails on a package.json or tsconfig.json that is not JSON, in its own words";
+  if (set("TERMINAL_WS_PORT")) {
+    const port = parseInt(env.TERMINAL_WS_PORT.replace("{PORT}", "3004"));
+    if (!(port >= 0 && port <= 65535)) return "Bun.serve refuses the port in its own words (a RangeError with the source line)";
+  }
+  if (set("TERMINAL_WS_HOST") && !/^(0|[1-9][0-9]{0,2})(\.(0|[1-9][0-9]{0,2})){3}$/.test(env.TERMINAL_WS_HOST)) return "a host that is not an IPv4 address in its usual form is resolved by bun";
+  if (set("TERMINAL_WS_HOST") && env.TERMINAL_WS_HOST.split(".").some((n) => Number(n) > 255)) return "a host that is not an IPv4 address in its usual form is resolved by bun";
+  return null;
+}
 
 /**
  * One case: `steps` for rs/parity/drive.mjs. `o.env`, `o.files`, `o.setup`,
@@ -70,7 +107,14 @@ function add(name, steps, o = {}) {
   if (o.after) testCase.after = o.after;
   if (o.timeout) testCase.timeout = o.timeout;
   if (o.skip) testCase.skip = o.skip;
-  testCase.handback = BACK;
+  if (o.tty !== undefined) testCase.tty = o.tty;
+  const handback = {};
+  const why = o.back || whyBack(testCase);
+  for (const system of ["linux", "darwin", "win32"]) {
+    if (!NATIVE.has(system)) handback[system] = BACK;
+    else if (why) handback[system] = why;
+  }
+  if (Object.keys(handback).length) testCase.handback = Object.keys(handback).length === 3 && new Set(Object.values(handback)).size === 1 ? BACK : handback;
   cases.push(testCase);
 }
 
@@ -114,8 +158,9 @@ add("start: TERMINAL_WS_PORT not a number", [], { env: { TERMINAL_WS_PORT: "port
 add("start: TERMINAL_WS_PORT with letters after the number (parseInt)", [LIST], { env: { TERMINAL_WS_PORT: "{PORT}abc" } });
 add("start: TERMINAL_WS_PORT with white space and a sign before it", [LIST], { env: { TERMINAL_WS_PORT: " \t+{PORT}" } });
 add("start: TERMINAL_WS_PORT with a fraction", [LIST], { env: { TERMINAL_WS_PORT: "{PORT}.9" } });
-add("start: the port is in use", [{ busy: true }]);
-add("start: TERMINAL_WS_HOST an address this machine does not have", [], { env: { TERMINAL_WS_HOST: "192.0.2.1" } });
+const CANNOT_LISTEN = "Bun.serve fails to listen in its own words (EADDRINUSE, EADDRNOTAVAIL): the binary hands back when it cannot bind";
+add("start: the port is in use", [{ busy: true }], { back: CANNOT_LISTEN });
+add("start: TERMINAL_WS_HOST an address this machine does not have", [], { env: { TERMINAL_WS_HOST: "192.0.2.1" }, back: CANNOT_LISTEN });
 // These two listen on every interface: a key of the run's own keeps out
 // whoever else could reach the port meanwhile (loopback needs none).
 const OPEN = { TERMINAL_ACCESS_KEY: "{SECRET}" };
@@ -132,6 +177,7 @@ add("start: the temp directory is a file (mkdir fails before it listens)", [], {
   env: { TMPDIR: "<ROOT>/not-a-directory" },
   setup: ['echo x > "<ROOT>/not-a-directory"'],
   skip: { win32: "bun on Windows takes its temp directory from TEMP, which the runner sets for every case; a TEMP it cannot use makes it hang" },
+  back: "bun's error for a temp directory it cannot write the zsh files to: the binary hands back when it cannot",
 });
 
 // ═══════════════════════════ HTTP routes ═══════════════════════════
@@ -1010,5 +1056,6 @@ if (flags.has("--list")) {
 } else {
   fs.writeFileSync(OUT, text);
   const skipped = (system) => cases.filter((c) => c.skip?.[system]).length;
-  console.error(`wrote rs/parity.json (${cases.length} cases, every one handed back; skipped on darwin ${skipped("darwin")}, win32 ${skipped("win32")})`);
+  const back = (system) => cases.filter((c) => typeof c.handback === "string" || c.handback?.[system]).length;
+  console.error(`wrote rs/parity.json (${cases.length} cases; handed back on linux ${back("linux")}, darwin ${back("darwin")}, win32 ${back("win32")}; skipped on darwin ${skipped("darwin")}, win32 ${skipped("win32")})`);
 }

@@ -21,10 +21,11 @@
 #      it and prints all it saw (the binary hands back to the package here,
 #      WTX_PACKAGE_ROOT); then the binary alone against the runner's
 #      stand-in package, which fails unless exactly the cases marked
-#      "handback" for this system reach the JavaScript: today all of them,
-#      on every system. PARITY_LANES lanes (3 by default: each case keeps a
-#      server, its sessions and bun busy, and Windows could not start new
-#      processes with 8);
+#      "handback" for this system reach the JavaScript: on Linux, where the
+#      binary is the server, those its start-up hands back (each says why),
+#      and on macOS and Windows all of them. PARITY_LANES lanes (3 by
+#      default: each case keeps a server, its sessions and bun busy, and
+#      Windows could not start new processes with 8);
 #   3. cargo test in rs/: the modules against what the TypeScript answered
 #      (step 1), and the hand-back helper. It builds the crate again from
 #      the same sources and Cargo.lock; it does not run the binary named

@@ -20,19 +20,23 @@ sha2 = "0.10"
 url = "2"
 sha1 = "0.10"
 base64 = "0.22"
-# The native server (feature "serve", off by default: the binary hands every
-# invocation back to wtx.mjs until the server answers everything exactly as
-# wtx.mjs does; see rs/src/serve/mod.rs). portable-pty is held at 0.8.1, the
-# version bun-pty 0.6.2's native library is built with, so that a session's
-# program is started the same way (its environment, PATH search, SHELL).
+
+[features]
+# The native server (rs/src/serve), on Unix: the binary is the server where
+# parity proves it answers every request as wtx.mjs does (Linux; see
+# rs/parity.gen.mjs), and hands back everywhere else. Without the feature, or
+# on Windows, it hands every invocation back.
+default = ["serve"]
+serve = ["dep:portable-pty", "dep:shell-words", "dep:libc", "dep:tokio"]
+
+[target.'cfg(unix)'.dependencies]
+# portable-pty is held at 0.8.1, the version bun-pty 0.6.2's native library
+# is built with, so that a session's program is started the same way (its
+# environment, PATH search, SHELL).
 portable-pty = { version = "=0.8.1", optional = true }
 shell-words = { version = "1.1.1", optional = true }
 libc = { version = "0.2", optional = true }
 tokio = { version = "1", default-features = false, features = ["rt", "net", "time", "sync", "macros"], optional = true }
-
-[features]
-default = []
-serve = ["dep:portable-pty", "dep:shell-words", "dep:libc", "dep:tokio"]
 
 [dev-dependencies]
 serde_json = "1"

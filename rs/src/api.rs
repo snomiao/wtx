@@ -450,6 +450,11 @@ impl Server {
         self.timers.values().any(|(at, _)| *at <= now)
     }
 
+    /// When the next timer is due (the clock's milliseconds), if one is set.
+    pub fn next_timer(&self) -> Option<f64> {
+        self.timers.values().map(|(at, _)| *at).min_by(f64::total_cmp)
+    }
+
     /// Whether the PTY's read loop has stopped (`_closing`: it was killed).
     pub fn pty_closing(&self, pty: usize) -> bool {
         self.ptys.get(pty).is_some_and(|p| p.closing)
