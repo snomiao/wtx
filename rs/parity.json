@@ -236,10 +236,10 @@
    "handback": "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)"
   },
   {
-   "name": "http: a key that is not valid percent-encoding (bun's error page)",
+   "name": "http: a key that is not valid percent-encoding answers 400",
    "args": [],
    "env": {
-    "PARITY_STEPS": "[{\"http\":\"DELETE /sessions/%ZZ\"},{\"http\":\"GET /sessions/%E0%A4%A/git\"},{\"http\":\"GET /sessions\"}]"
+    "PARITY_STEPS": "[{\"http\":\"DELETE /sessions/%ZZ\"},{\"http\":\"GET /sessions/%E0%A4%A/git\"},{\"http\":\"POST /sessions/%E0%A4%A\",\"body\":{\"cmd\":[\"x\"]}},{\"http\":\"PUT /sessions/%\"},{\"http\":\"GET /sessions\"}]"
    },
    "handback": "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)"
   },
@@ -260,11 +260,75 @@
    "handback": "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)"
   },
   {
-   "name": "http: bun's error page in production (NODE_ENV)",
+   "name": "http: an invalid key in production (NODE_ENV)",
    "args": [],
    "env": {
     "PARITY_STEPS": "[{\"http\":\"DELETE /sessions/%ZZ\"},{\"http\":\"GET /sessions\"}]",
     "NODE_ENV": "production"
+   },
+   "handback": "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)"
+  },
+  {
+   "name": "wire: requests that never reach wtx (uWS's own answers)",
+   "args": [],
+   "env": {
+    "PARITY_STEPS": "[{\"raw\":\"GET /sessions HTTP/1.1\\r\\n\\r\\n\"},{\"raw\":\"GET /sessions HTTP/2.0\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"GET /sessions/a b/buffer HTTP/1.1\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"GET /sessions HTTP/1.1\\nHost: x\\n\\n\"},{\"raw\":\"get /sessions HTTP/1.1\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"FOO /sessions HTTP/1.1\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"GET sessions HTTP/1.1\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"GET * HTTP/1.1\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"OPTIONS * HTTP/1.1\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"GET \\\\sessions HTTP/1.1\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"POST /sessions/k/input HTTP/1.1\\r\\nContent-Length: abc\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"POST /sessions/k/input HTTP/1.1\\r\\nContent-Length: 3\\r\\nContent-Length: 4\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\nabcd\"},{\"raw\":\"GET /sessions HTTP/1.1\\r\\nX-Big: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"GET /sessions HTTP/1.1\\r\\nBad Name: x\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"GET /sessions HTTP/1.1\\r\\n folded: x\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"GET /sessions HTTP/1.1\\r\\nHost: 127.0.0.1\\r\\nTransfer-Encoding: gzip\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"GET /sessions HTTP/1.1\\r\\nHost: 127.0.0.1\\r\\n\",\"end\":true},{\"http\":\"GET /sessions\"}]"
+   },
+   "handback": "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)"
+  },
+  {
+   "name": "wire: the request line and the Host header, as bun's URL parser takes them",
+   "args": [],
+   "env": {
+    "PARITY_STEPS": "[{\"raw\":\"GET /sessions HTTP/1.0\\r\\n\\r\\n\"},{\"raw\":\"GET /sessions HTTP/1.0\\r\\nHost: x\\r\\n\\r\\n\"},{\"raw\":\"GET /sessions HTTP/1.1\\r\\nHost: a b\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"GET /sessions HTTP/1.1\\r\\nHost: \\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"GET /sessions HTTP/1.1\\r\\nHost: a/b\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"GET /sessions HTTP/1.1\\r\\nHost: X.TEST:80\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"GET /sessions HTTP/1.1\\r\\nHost: [::1]:5\\r\\nConnection: close\\r\\n\\r\\n\"},{\"rawHex\":\"474554202f73657373696f6e7320485454502f312e310d0a486f73743a20e92e746573740d0a436f6e6e656374696f6e3a20636c6f73650d0a0d0a\"},{\"raw\":\"GET /sessions HTTP/1.1\\r\\nHost: a\\r\\nHost: b\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"GET /sessions#frag HTTP/1.1\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"GET /%73essions HTTP/1.1\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"GET /sessions\\\\ HTTP/1.1\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"GET //x/sessions HTTP/1.1\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"GET http://elsewhere.test:99/sessions?x=1 HTTP/1.1\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"GET https://elsewhere.test/sessions HTTP/1.1\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"CONNECT a:1 HTTP/1.1\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"PATCH /sessions HTTP/1.1\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"PROPFIND /sessions HTTP/1.1\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n\"},{\"rawHex\":\"474554202f73e97373696f6e7320485454502f312e310d0a486f73743a203132372e302e302e310d0a436f6e6e656374696f6e3a20636c6f73650d0a0d0a\"}]"
+   },
+   "handback": "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)"
+  },
+  {
+   "name": "wire: keep-alive, pipelining, HTTP/1.0 and bodies",
+   "args": [],
+   "env": {
+    "PARITY_STEPS": "[{\"raw\":\"GET /sessions HTTP/1.1\\r\\nHost: x\\r\\n\\r\\n\"},{\"raw\":\"GET /sessions HTTP/1.1\\r\\nHost: x\\r\\n\\r\\nGET /nothing HTTP/1.1\\r\\nHost: x\\r\\n\\r\\nDELETE /sessions/k HTTP/1.1\\r\\nHost: x\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"GET /sessions HTTP/1.1\\r\\nHost: x\\r\\nConnection: keep-alive\\r\\n\\r\\n\"},{\"raw\":\"GET /sessions HTTP/1.0\\r\\nHost: x\\r\\nConnection: keep-alive\\r\\n\\r\\n\"},{\"raw\":\"HEAD /sessions HTTP/1.0\\r\\nHost: x\\r\\n\\r\\n\"},{\"raw\":\"GET /sessions HTTP/1.1\\r\\nHost: x\\r\\nContent-Length: 5\\r\\n\\r\\nhelloGET /sessions HTTP/1.1\\r\\nHost: x\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"POST /sessions/k/input HTTP/1.1\\r\\nHost: x\\r\\nTransfer-Encoding: chunked\\r\\nConnection: close\\r\\n\\r\\n3\\r\\nabc\\r\\n0\\r\\n\\r\\n\"},{\"raw\":\"POST /sessions/k/input HTTP/1.1\\r\\nHost: x\\r\\nContent-Length: 3\\r\\nExpect: 100-continue\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"POST /sessions/k/input HTTP/1.1\\r\\nHost: x\\r\\nContent-Length: 10\\r\\nConnection: close\\r\\n\\r\\nshort\",\"end\":true}]"
+   },
+   "handback": "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)"
+  },
+  {
+   "name": "wire: the head of every kind of answer, for GET, HEAD and other methods",
+   "args": [],
+   "env": {
+    "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"x\\\"); setTimeout(() => {}, 30000)\"]}},{\"wait\":\"k\",\"contains\":\"x\"},{\"http\":\"GET /sessions\"},{\"http\":\"GET /sessions/k/buffer\"},{\"http\":\"GET /sessions/k/buffer?strip=1\"},{\"http\":\"GET /sessions/nope/buffer\"},{\"http\":\"GET /summary?cwd=<CWD>\"},{\"http\":\"GET /summary?cwd=/nowhere\"},{\"http\":\"GET /nothing\"},{\"http\":\"HEAD /sessions\"},{\"http\":\"HEAD /sessions/k/buffer\"},{\"http\":\"HEAD /sessions/k/buffer?strip=1\"},{\"http\":\"HEAD /sessions/nope/buffer\"},{\"http\":\"HEAD /summary?cwd=<CWD>\"},{\"http\":\"HEAD /summary?cwd=/nowhere\"},{\"http\":\"HEAD /nothing\"},{\"http\":\"OPTIONS /sessions\"},{\"http\":\"OPTIONS /sessions/k/buffer\"},{\"http\":\"OPTIONS /sessions/k/buffer?strip=1\"},{\"http\":\"OPTIONS /sessions/nope/buffer\"},{\"http\":\"OPTIONS /summary?cwd=<CWD>\"},{\"http\":\"OPTIONS /summary?cwd=/nowhere\"},{\"http\":\"OPTIONS /nothing\"},{\"http\":\"DELETE /sessions\"},{\"http\":\"DELETE /sessions/k/buffer\"},{\"http\":\"DELETE /sessions/k/buffer?strip=1\"},{\"http\":\"DELETE /sessions/nope/buffer\"},{\"http\":\"DELETE /summary?cwd=<CWD>\"},{\"http\":\"DELETE /summary?cwd=/nowhere\"},{\"http\":\"DELETE /nothing\"},{\"http\":\"GET /sessions/empty/buffer\"},{\"http\":\"POST /sessions/empty\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"]}},{\"http\":\"GET /sessions/empty/buffer\"},{\"http\":\"HEAD /sessions/empty/buffer\"}]"
+   },
+   "handback": "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)"
+  },
+  {
+   "name": "wire: WebSocket handshakes server.upgrade takes or not",
+   "args": [],
+   "env": {
+    "PARITY_STEPS": "[{\"raw\":\"GET /?session=nope HTTP/1.1\\r\\nHost: x\\r\\nUpgrade: websocket\\r\\nConnection: Upgrade\\r\\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\\r\\nSec-WebSocket-Version: 13\\r\\n\\r\\n\"},{\"raw\":\"GET /?session=nope HTTP/1.1\\r\\nHost: x\\r\\nUpgrade: WebSocket\\r\\nConnection: keep-alive, Upgrade\\r\\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\\r\\nSec-WebSocket-Version: 13\\r\\n\\r\\n\"},{\"raw\":\"GET /?session=nope HTTP/1.1\\r\\nHost: x\\r\\nUpgrade: websocket\\r\\nConnection: Upgrade\\r\\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\\r\\nSec-WebSocket-Version: 8\\r\\n\\r\\n\"},{\"raw\":\"GET /?session=nope HTTP/1.1\\r\\nHost: x\\r\\nUpgrade: websocket\\r\\nConnection: Upgrade\\r\\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\\r\\n\\r\\n\"},{\"raw\":\"GET /?session=nope HTTP/1.1\\r\\nHost: x\\r\\nUpgrade: websocket\\r\\nConnection: Upgrade\\r\\nSec-WebSocket-Key: short\\r\\nSec-WebSocket-Version: 13\\r\\n\\r\\n\"},{\"raw\":\"GET /?session=nope HTTP/1.1\\r\\nHost: x\\r\\nUpgrade: websocket\\r\\nConnection: Upgrade\\r\\nSec-WebSocket-Version: 13\\r\\n\\r\\n\"},{\"raw\":\"GET /?session=nope HTTP/1.1\\r\\nHost: x\\r\\nUpgrade: websocket\\r\\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\\r\\nSec-WebSocket-Version: 13\\r\\n\\r\\n\"},{\"raw\":\"GET /?session=nope HTTP/1.1\\r\\nHost: x\\r\\nUpgrade: websocket\\r\\nConnection: Upgrade\\r\\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\\r\\nSec-WebSocket-Version: 13\\r\\nSec-WebSocket-Extensions: permessage-deflate; client_max_window_bits\\r\\nSec-WebSocket-Protocol: a, b\\r\\n\\r\\n\"},{\"raw\":\"POST /?session=nope HTTP/1.1\\r\\nHost: x\\r\\nUpgrade: websocket\\r\\nConnection: Upgrade\\r\\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\\r\\nSec-WebSocket-Version: 13\\r\\n\\r\\n\"},{\"raw\":\"GET /?session=nope HTTP/1.0\\r\\nHost: x\\r\\nUpgrade: websocket\\r\\nConnection: Upgrade\\r\\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\\r\\nSec-WebSocket-Version: 13\\r\\n\\r\\n\"}]"
+   },
+   "handback": "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)"
+  },
+  {
+   "name": "wire: WebSocket frames from the client: ping, fragments, close with a reason",
+   "args": [],
+   "env": {
+    "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdin.on('data', (d) => process.stdout.write('got ' + Buffer.from(d).toString('hex') + '\\\\n')); process.stdout.write('ready\\\\n'); setTimeout(() => {}, 30000)\"]}},{\"wait\":\"k\",\"contains\":\"ready\\r\\n\"},{\"ws\":\"?session=k\",\"name\":\"a\"},{\"recv\":\"a\",\"until\":{\"type\":\"replay-end\"}},{\"recv\":\"a\",\"until\":{\"quiet\":200}},{\"send\":\"a\",\"frame\":{\"opcode\":9,\"payload\":\"hi\"}},{\"send\":\"a\",\"frame\":{\"opcode\":1,\"payload\":\"ab\",\"fin\":false}},{\"send\":\"a\",\"frame\":{\"opcode\":9,\"payload\":\"mid\"}},{\"send\":\"a\",\"frame\":{\"opcode\":0,\"payload\":\"c\\r\"}},{\"recv\":\"a\",\"until\":{\"text\":\"0a\\r\\n\"}},{\"send\":\"a\",\"frame\":{\"opcode\":10,\"payload\":\"unasked\"}},{\"send\":\"a\",\"frame\":{\"opcode\":8,\"payload\":\"close\",\"code\":4000}},{\"recv\":\"a\",\"until\":\"close\"},{\"until\":\"log\",\"contains\":\"disconnected\"},{\"http\":\"GET /sessions\"}]"
+   },
+   "handback": "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)"
+  },
+  {
+   "name": "wire: WebSocket frames the server refuses",
+   "args": [],
+   "env": {
+    "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"]}},{\"ws\":\"?session=k\",\"name\":\"a\"},{\"recv\":\"a\",\"until\":{\"type\":\"replay-end\"}},{\"recv\":\"a\",\"until\":{\"quiet\":200}},{\"send\":\"a\",\"hex\":\"ff\",\"rawFrame\":true},{\"send\":\"a\",\"frame\":{\"opcode\":1,\"payload\":\"x\",\"rsv\":4}},{\"recv\":\"a\",\"until\":\"close\"},{\"ws\":\"?session=k\",\"name\":\"b\"},{\"recv\":\"b\",\"until\":{\"type\":\"replay-end\"}},{\"recv\":\"b\",\"until\":{\"quiet\":200}},{\"send\":\"b\",\"frame\":{\"opcode\":1,\"hex\":\"c328\"}},{\"recv\":\"b\",\"until\":\"close\"},{\"ws\":\"?session=k\",\"name\":\"c\"},{\"recv\":\"c\",\"until\":{\"type\":\"replay-end\"}},{\"recv\":\"c\",\"until\":{\"quiet\":200}},{\"send\":\"c\",\"frame\":{\"opcode\":3,\"payload\":\"x\"}},{\"recv\":\"c\",\"until\":\"close\"},{\"ws\":\"?session=k\",\"name\":\"d\"},{\"recv\":\"d\",\"until\":{\"type\":\"replay-end\"}},{\"recv\":\"d\",\"until\":{\"quiet\":200}},{\"send\":\"d\",\"frame\":{\"opcode\":1,\"payload\":\"x\",\"unmasked\":true}},{\"recv\":\"d\",\"until\":\"close\"},{\"ws\":\"?session=k\",\"name\":\"e\"},{\"recv\":\"e\",\"until\":{\"type\":\"replay-end\"}},{\"recv\":\"e\",\"until\":{\"quiet\":200}},{\"send\":\"e\",\"frame\":{\"opcode\":8,\"payload\":\"\",\"code\":999}},{\"recv\":\"e\",\"until\":\"close\"},{\"until\":\"log\",\"contains\":\"(0 remaining)\"},{\"http\":\"GET /sessions\"}]"
+   },
+   "handback": "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)"
+  },
+  {
+   "name": "wire: a close reason longer than a close frame holds is cut",
+   "args": [],
+   "env": {
+    "PARITY_STEPS": "[{\"ws\":\"?cwd=relative-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"},{\"recv\":\"a\",\"until\":\"close\"},{\"ws\":\"?cwd=relative-éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé\",\"name\":\"b\"},{\"recv\":\"b\",\"until\":\"close\"}]"
    },
    "handback": "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)"
   },
@@ -479,6 +543,74 @@
    "handback": "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)"
   },
   {
+   "name": "create: a cmd with items that are not strings answers 400",
+   "args": [],
+   "env": {
+    "PARITY_STEPS": "[{\"http\":\"POST /sessions/a\",\"body\":{\"cmd\":[1,\"x\"]}},{\"http\":\"POST /sessions/b\",\"body\":{\"cmd\":[null]}},{\"http\":\"POST /sessions/c\",\"body\":{\"cmd\":[{\"n\":1},[\"y\"],null,true]}},{\"http\":\"POST /sessions/d\",\"body\":{\"cmd\":[\"/bin/sh\",2]}},{\"http\":\"POST /sessions/e\",\"body\":{\"cmd\":[[\"/bin/sh\",\"-c\"],\"exit\"]}},{\"http\":\"POST /sessions/f\",\"body\":{\"cmd\":[[]]}},{\"http\":\"POST /sessions/g\",\"body\":{\"cmd\":[{\"length\":0}]}},{\"http\":\"POST /sessions/h\",\"body\":\"{\\\"cmd\\\":[{\\\"toString\\\":1}],\\\"cols\\\":\\\"x\\\"}\"},{\"http\":\"POST /sessions/i\",\"body\":{\"cmd\":\"/bin/sh\"}},{\"http\":\"GET /sessions\"}]"
+   },
+   "handback": "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)"
+  },
+  {
+   "name": "create: values JavaScript cannot make a number of answer 500",
+   "args": [],
+   "env": {
+    "PARITY_STEPS": "[{\"http\":\"POST /sessions/a\",\"body\":\"{\\\"cols\\\":{\\\"toString\\\":1}}\"},{\"http\":\"POST /sessions/b\",\"body\":\"{\\\"cols\\\":\\\"x\\\",\\\"rows\\\":[{\\\"toString\\\":1}]}\"},{\"http\":\"POST /sessions/c\",\"body\":\"{\\\"cols\\\":{\\\"valueOf\\\":1},\\\"rows\\\":5}\"},{\"http\":\"POST /sessions/d\",\"body\":\"{\\\"cols\\\":[[[7]]],\\\"rows\\\":[null]}\"},{\"http\":\"GET /sessions\"}]"
+   },
+   "handback": "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)"
+  },
+  {
+   "name": "create: a cwd that is not a string answers 400, as one mkdir cannot make does",
+   "args": [],
+   "env": {
+    "PARITY_STEPS": "[{\"http\":\"POST /sessions/a\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"cwd\":5}},{\"http\":\"POST /sessions/b\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"cwd\":true}},{\"http\":\"POST /sessions/c\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"cwd\":{\"p\":\"/x\"}}},{\"http\":\"POST /sessions/d\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"cwd\":[\"/x\"]}},{\"http\":\"POST /sessions/e\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"cwd\":false}},{\"http\":\"POST /sessions/f\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"cwd\":\"<CWD>/afile/sub\"}},{\"http\":\"POST /sessions/g\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"cwd\":\"<CWD>/afile/\"}},{\"http\":\"POST /sessions/h\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"cwd\":\"<CWD>/nul\\u0000here\"}},{\"http\":\"POST /sessions/i\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"cwd\":\"<CWD>/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn\"}},{\"http\":\"POST /sessions/j\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"cwd\":{\"replace\":1}}},{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"cwd\":\"\"}},{\"http\":\"POST /sessions/l\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"cwd\":null}},{\"http\":\"GET /sessions\"}]"
+   },
+   "setup": [
+    "echo x > afile"
+   ],
+   "after": [
+    "ls"
+   ],
+   "handback": "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)"
+  },
+  {
+   "name": "create: sizes as Number() reads them",
+   "args": [],
+   "env": {
+    "PARITY_STEPS": "[{\"http\":\"POST /sessions/s0\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"cols\":\"0x10\",\"rows\":5}},{\"http\":\"POST /sessions/s1\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"cols\":\" 12 \",\"rows\":\"\\t7\\n\"}},{\"http\":\"POST /sessions/s2\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"cols\":\"1e3\",\"rows\":\"4.5e1\"}},{\"http\":\"POST /sessions/s3\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"cols\":[50],\"rows\":[8]}},{\"http\":\"POST /sessions/s4\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"cols\":true,\"rows\":true}},{\"http\":\"POST /sessions/s5\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"cols\":\"\",\"rows\":null}},{\"http\":\"POST /sessions/s6\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"cols\":-5,\"rows\":-1}},{\"http\":\"POST /sessions/s7\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"cols\":1e-7,\"rows\":0.5}},{\"http\":\"POST /sessions/s8\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"cols\":\"Infinity\",\"rows\":3}},{\"http\":\"POST /sessions/s9\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"cols\":null,\"rows\":3}},{\"http\":\"POST /sessions/s10\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"cols\":\"12abc\",\"rows\":3}},{\"http\":\"POST /sessions/s11\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"cols\":[],\"rows\":[[]]}},{\"http\":\"POST /sessions/s12\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"cols\":[1,2],\"rows\":3}},{\"http\":\"POST /sessions/s13\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"cols\":{},\"rows\":3}},{\"http\":\"GET /sessions\"}]"
+   },
+   "handback": "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)"
+  },
+  {
+   "name": "create: strings with a lone surrogate, a NUL, or an empty program",
+   "args": [],
+   "env": {
+    "PARITY_STEPS": "[{\"http\":\"POST /sessions/n\",\"body\":\"{\\\"cmd\\\":[\\\"/bin/sh\\\",\\\"-c\\\",\\\"exit\\\",\\\"c\\\\u0000d\\\"]}\"},{\"http\":\"POST /sessions/e\",\"body\":\"{\\\"cmd\\\":[\\\"\\\",\\\"x\\\"]}\"},{\"http\":\"POST /sessions/k\",\"body\":\"{\\\"cmd\\\":[\\\"/bin/sh\\\",\\\"-c\\\",\\\"printf '%s|' \\\\\\\"$@\\\\\\\"; printf .; sleep 30\\\",\\\"sh\\\",\\\"a\\\\ud800b\\\",\\\"\\\"],\\\"cwd\\\":\\\"<CWD>/d\\\\udc00\\\"}\"},{\"wait\":\"k\",\"contains\":\".\"},{\"http\":\"GET /sessions/k/buffer\"},{\"http\":\"GET /sessions\"}]"
+   },
+   "skip": {
+    "win32": "no /bin/sh"
+   },
+   "handback": "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)"
+  },
+  {
+   "name": "ws: pong for t of every JSON type",
+   "args": [],
+   "env": {
+    "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"]}},{\"ws\":\"?session=k\",\"name\":\"a\"},{\"recv\":\"a\",\"until\":{\"type\":\"replay-end\"}},{\"recv\":\"a\",\"until\":{\"quiet\":200}},{\"send\":\"a\",\"text\":\"{\\\"type\\\":\\\"ping\\\",\\\"t\\\":{\\\"b\\\":1,\\\"2\\\":0,\\\"1\\\":5,\\\"a\\\":[]}}\"},{\"send\":\"a\",\"text\":\"{\\\"type\\\":\\\"ping\\\",\\\"t\\\":1.50}\"},{\"send\":\"a\",\"text\":\"{\\\"type\\\":\\\"ping\\\",\\\"t\\\":-0}\"},{\"send\":\"a\",\"text\":\"{\\\"type\\\":\\\"ping\\\",\\\"t\\\":1e400}\"},{\"send\":\"a\",\"text\":\"{\\\"type\\\":\\\"ping\\\",\\\"t\\\":12345678901234567890}\"},{\"send\":\"a\",\"text\":\"{\\\"type\\\":\\\"ping\\\",\\\"t\\\":0.1}\"},{\"send\":\"a\",\"text\":\"{\\\"type\\\":\\\"ping\\\",\\\"t\\\":1e21}\"},{\"send\":\"a\",\"text\":\"{\\\"type\\\":\\\"ping\\\",\\\"t\\\":1e-7}\"},{\"send\":\"a\",\"text\":\"{\\\"type\\\":\\\"ping\\\",\\\"t\\\":\\\"\\\\ud800\\\"}\"},{\"send\":\"a\",\"text\":\"{\\\"type\\\":\\\"ping\\\",\\\"t\\\":\\\"\\\\u2028x\\\"}\"},{\"send\":\"a\",\"text\":\"{\\\"type\\\":\\\"ping\\\",\\\"t\\\":[]}\"},{\"send\":\"a\",\"text\":\"{\\\"type\\\":\\\"ping\\\",\\\"t\\\":{}}\"},{\"send\":\"a\",\"text\":\"{\\\"type\\\":\\\"ping\\\",\\\"t\\\":false}\"},{\"send\":\"a\",\"text\":\"{\\\"type\\\":\\\"ping\\\",\\\"t\\\":\\\"é\\\\n\\\"}\"},{\"send\":\"a\",\"text\":\"{\\\"type\\\":\\\"ping\\\",\\\"t\\\":{\\\"__proto__\\\":1}}\"},{\"send\":\"a\",\"text\":\"{\\\"type\\\":\\\"ping\\\",\\\"t\\\":{\\\"a\\\":1,\\\"a\\\":2}}\"},{\"recv\":\"a\",\"until\":{\"quiet\":300}}]"
+   },
+   "handback": "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)"
+  },
+  {
+   "name": "ws: resize messages with sizes of every JSON type",
+   "args": [],
+   "env": {
+    "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"const s = () => process.stdout.write('size ' + process.stdout.columns + 'x' + process.stdout.rows + '\\\\n'); process.stdout.on('resize', s); s(); setTimeout(() => {}, 30000)\"]}},{\"wait\":\"k\",\"contains\":\"size 80x24\\r\\n\"},{\"ws\":\"?session=k\",\"name\":\"a\"},{\"recv\":\"a\",\"until\":{\"type\":\"replay-end\"}},{\"recv\":\"a\",\"until\":{\"type\":\"size\"}},{\"send\":\"a\",\"text\":\"{\\\"type\\\":\\\"resize\\\",\\\"cols\\\":[50],\\\"rows\\\":\\\"0x10\\\"}\"},{\"recv\":\"a\",\"until\":{\"text\":\"size 50x16\\r\\n\"}},{\"send\":\"a\",\"text\":\"{\\\"type\\\":\\\"resize\\\",\\\"cols\\\":\\\"1e2\\\",\\\"rows\\\":\\\" 20 \\\"}\"},{\"recv\":\"a\",\"until\":{\"text\":\"size 100x20\\r\\n\"}},{\"send\":\"a\",\"text\":\"{\\\"type\\\":\\\"resize\\\",\\\"cols\\\":{},\\\"rows\\\":5}\"},{\"send\":\"a\",\"text\":\"{\\\"type\\\":\\\"resize\\\",\\\"cols\\\":true,\\\"rows\\\":true}\"},{\"recv\":\"a\",\"until\":{\"text\":\"size 10x2\\r\\n\"}},{\"send\":\"a\",\"text\":\"{\\\"type\\\":\\\"resize\\\",\\\"cols\\\":\\\"Infinity\\\",\\\"rows\\\":30}\"},{\"recv\":\"a\",\"until\":{\"quiet\":300}},{\"http\":\"GET /sessions\"}]"
+   },
+   "skip": {
+    "win32": "a program under ConPTY sees no resize"
+   },
+   "handback": "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)"
+  },
+  {
    "name": "input: a body is typed into the session, ?cr=1 adds a carriage return",
    "args": [],
    "env": {
@@ -523,6 +655,110 @@
    "args": [],
    "env": {
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"0123456789abcdefghij\\\\n\\\"); setTimeout(() => {}, 30000)\"],\"cols\":10,\"rows\":5}},{\"wait\":\"k\",\"contains\":\"j\\r\\n\"},{\"http\":\"GET /sessions/k/buffer?strip=1\"}]"
+   },
+   "handback": "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)"
+  },
+  {
+   "name": "screen: cursor movement and erasing",
+   "args": [],
+   "env": {
+    "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"one\\\\ntwo\\\\x1b[2;2HXY\\\\x1b[K\\\\x1b[1;10Hfar\\\\x1b[3B\\\\x1b[5Dleft\\\\x1b[1G\\\\x1b[1@<\\\\x1b[2P\\\\n§\\\"); setTimeout(() => {}, 30000)\"],\"cols\":20,\"rows\":5}},{\"wait\":\"k\",\"contains\":\"§\"},{\"http\":\"GET /sessions/k/buffer?strip=1\"},{\"http\":\"GET /sessions/k/buffer?tail=2\"},{\"http\":\"GET /sessions/k/buffer?tail=1&offset=1\"},{\"http\":\"GET /summary?cwd=<CWD>\"}]"
+   },
+   "handback": "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)"
+  },
+  {
+   "name": "screen: clearing the screen",
+   "args": [],
+   "env": {
+    "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"old\\\\nlines\\\\x1b[2J\\\\x1b[Hnew\\\\x1b[3;1Hthird\\\\n§\\\"); setTimeout(() => {}, 30000)\"],\"cols\":20,\"rows\":5}},{\"wait\":\"k\",\"contains\":\"§\"},{\"http\":\"GET /sessions/k/buffer?strip=1\"},{\"http\":\"GET /sessions/k/buffer?tail=2\"},{\"http\":\"GET /sessions/k/buffer?tail=1&offset=1\"},{\"http\":\"GET /summary?cwd=<CWD>\"}]"
+   },
+   "handback": "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)"
+  },
+  {
+   "name": "screen: the alternate screen",
+   "args": [],
+   "env": {
+    "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"main\\\\n\\\\x1b[?1049halt screen\\\\x1b[2;3Hhere\\\\n§\\\"); setTimeout(() => {}, 30000)\"],\"cols\":20,\"rows\":5}},{\"wait\":\"k\",\"contains\":\"§\"},{\"http\":\"GET /sessions/k/buffer?strip=1\"},{\"http\":\"GET /sessions/k/buffer?tail=2\"},{\"http\":\"GET /sessions/k/buffer?tail=1&offset=1\"},{\"http\":\"GET /summary?cwd=<CWD>\"}]"
+   },
+   "handback": "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)"
+  },
+  {
+   "name": "screen: leaving the alternate screen",
+   "args": [],
+   "env": {
+    "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"main\\\\n\\\\x1b[?1049halt\\\\x1b[?1049lback\\\\n§\\\"); setTimeout(() => {}, 30000)\"],\"cols\":20,\"rows\":5}},{\"wait\":\"k\",\"contains\":\"§\"},{\"http\":\"GET /sessions/k/buffer?strip=1\"},{\"http\":\"GET /sessions/k/buffer?tail=2\"},{\"http\":\"GET /sessions/k/buffer?tail=1&offset=1\"},{\"http\":\"GET /summary?cwd=<CWD>\"}]"
+   },
+   "handback": "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)"
+  },
+  {
+   "name": "screen: a scroll region",
+   "args": [],
+   "env": {
+    "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"1\\\\n2\\\\n3\\\\n4\\\\x1b[2;4r\\\\x1b[4;1H\\\\nA\\\\nB\\\\x1b[r\\\\x1b[1;1H\\\\x1bM\\\\x1bMtop\\\\n§\\\"); setTimeout(() => {}, 30000)\"],\"cols\":20,\"rows\":5}},{\"wait\":\"k\",\"contains\":\"§\"},{\"http\":\"GET /sessions/k/buffer?strip=1\"},{\"http\":\"GET /sessions/k/buffer?tail=2\"},{\"http\":\"GET /sessions/k/buffer?tail=1&offset=1\"},{\"http\":\"GET /summary?cwd=<CWD>\"}]"
+   },
+   "handback": "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)"
+  },
+  {
+   "name": "screen: DEC line drawing",
+   "args": [],
+   "env": {
+    "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"\\\\x1b(0lqqk\\\\nx  x\\\\nmqqj\\\\x1b(B ok\\\\n§\\\"); setTimeout(() => {}, 30000)\"],\"cols\":20,\"rows\":5}},{\"wait\":\"k\",\"contains\":\"§\"},{\"http\":\"GET /sessions/k/buffer?strip=1\"},{\"http\":\"GET /sessions/k/buffer?tail=2\"},{\"http\":\"GET /sessions/k/buffer?tail=1&offset=1\"},{\"http\":\"GET /summary?cwd=<CWD>\"}]"
+   },
+   "handback": "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)"
+  },
+  {
+   "name": "screen: tabs, backspace and wrapping",
+   "args": [],
+   "env": {
+    "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"a\\\\tb\\\\tc\\\\x08\\\\x08X\\\\nwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww\\\\x1b[?7lnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn\\\\x1b[?7h\\\\n§\\\"); setTimeout(() => {}, 30000)\"],\"cols\":20,\"rows\":5}},{\"wait\":\"k\",\"contains\":\"§\"},{\"http\":\"GET /sessions/k/buffer?strip=1\"},{\"http\":\"GET /sessions/k/buffer?tail=2\"},{\"http\":\"GET /sessions/k/buffer?tail=1&offset=1\"},{\"http\":\"GET /summary?cwd=<CWD>\"}]"
+   },
+   "handback": "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)"
+  },
+  {
+   "name": "screen: insert mode and deleting lines",
+   "args": [],
+   "env": {
+    "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"abc\\\\x1b[4h\\\\x1b[1GZ\\\\x1b[4l\\\\nl2\\\\nl3\\\\x1b[2;1H\\\\x1b[M\\\\x1b[L\\\\n§\\\"); setTimeout(() => {}, 30000)\"],\"cols\":20,\"rows\":5}},{\"wait\":\"k\",\"contains\":\"§\"},{\"http\":\"GET /sessions/k/buffer?strip=1\"},{\"http\":\"GET /sessions/k/buffer?tail=2\"},{\"http\":\"GET /sessions/k/buffer?tail=1&offset=1\"},{\"http\":\"GET /summary?cwd=<CWD>\"}]"
+   },
+   "handback": "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)"
+  },
+  {
+   "name": "screen: a full reset and DECALN",
+   "args": [],
+   "env": {
+    "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"gone\\\\x1bc\\\\x1b#8\\\\x1b[3;3Hz\\\\n§\\\"); setTimeout(() => {}, 30000)\"],\"cols\":20,\"rows\":5}},{\"wait\":\"k\",\"contains\":\"§\"},{\"http\":\"GET /sessions/k/buffer?strip=1\"},{\"http\":\"GET /sessions/k/buffer?tail=2\"},{\"http\":\"GET /sessions/k/buffer?tail=1&offset=1\"},{\"http\":\"GET /summary?cwd=<CWD>\"}]"
+   },
+   "handback": "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)"
+  },
+  {
+   "name": "screen: a progress bar redrawn with carriage returns",
+   "args": [],
+   "env": {
+    "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"[    ] 0%\\\\r[=   ] 25%\\\\r[==  ] 50%\\\\r[====] 100%\\\\ndone\\\\n§\\\"); setTimeout(() => {}, 30000)\"],\"cols\":20,\"rows\":5}},{\"wait\":\"k\",\"contains\":\"§\"},{\"http\":\"GET /sessions/k/buffer?strip=1\"},{\"http\":\"GET /sessions/k/buffer?tail=2\"},{\"http\":\"GET /sessions/k/buffer?tail=1&offset=1\"},{\"http\":\"GET /summary?cwd=<CWD>\"}]"
+   },
+   "handback": "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)"
+  },
+  {
+   "name": "screen: more lines than the screen, read by tail and offset",
+   "args": [],
+   "env": {
+    "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"line 0\\\\nline 1\\\\nline 2\\\\nline 3\\\\nline 4\\\\nline 5\\\\nline 6\\\\nline 7\\\\nline 8\\\\nline 9\\\\nline 10\\\\nline 11\\\\nline 12\\\\nline 13\\\\nline 14\\\\nline 15\\\\nline 16\\\\nline 17\\\\nline 18\\\\nline 19\\\\nline 20\\\\nline 21\\\\nline 22\\\\nline 23\\\\nline 24\\\\nline 25\\\\nline 26\\\\nline 27\\\\nline 28\\\\nline 29\\\\n§\\\"); setTimeout(() => {}, 30000)\"],\"cols\":20,\"rows\":5}},{\"wait\":\"k\",\"contains\":\"§\"},{\"http\":\"GET /sessions/k/buffer?strip=1\"},{\"http\":\"GET /sessions/k/buffer?tail=2\"},{\"http\":\"GET /sessions/k/buffer?tail=1&offset=1\"},{\"http\":\"GET /summary?cwd=<CWD>\"}]"
+   },
+   "handback": "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)"
+  },
+  {
+   "name": "screen: wide characters at the edge",
+   "args": [],
+   "env": {
+    "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"abcdefghijklmnopqrs日本\\\\n😀😀😀😀😀😀😀😀😀😀x\\\\n§\\\"); setTimeout(() => {}, 30000)\"],\"cols\":20,\"rows\":5}},{\"wait\":\"k\",\"contains\":\"§\"},{\"http\":\"GET /sessions/k/buffer?strip=1\"},{\"http\":\"GET /sessions/k/buffer?tail=2\"},{\"http\":\"GET /sessions/k/buffer?tail=1&offset=1\"},{\"http\":\"GET /summary?cwd=<CWD>\"}]"
+   },
+   "handback": "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)"
+  },
+  {
+   "name": "screen: a fractional size",
+   "args": [],
+   "env": {
+    "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"0123456789abcdefghijkl\\\\n§\\\"); setTimeout(() => {}, 30000)\"],\"cols\":10.7,\"rows\":3.5}},{\"wait\":\"k\",\"contains\":\"§\"},{\"http\":\"GET /sessions/k/buffer?strip=1\"},{\"http\":\"GET /sessions/k/buffer?tail=2\"},{\"http\":\"GET /sessions/k/buffer?tail=1&offset=1\"},{\"http\":\"GET /summary?cwd=<CWD>\"}]"
    },
    "handback": "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)"
   },
@@ -2929,6 +3165,14 @@
    "args": [],
    "env": {
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"x\\\"); setTimeout(() => {}, 30000)\"]}},{\"wait\":\"k\",\"contains\":\"x\"},{\"http\":\"HEAD /sessions\"},{\"http\":\"OPTIONS /sessions\"},{\"http\":\"HEAD /sessions/k/buffer\"},{\"http\":\"OPTIONS /sessions/k\"},{\"http\":\"HEAD /summary?cwd=<CWD>\"}]"
+   },
+   "handback": "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)"
+  },
+  {
+   "name": "buffer: tail and offset that parseInt reads as huge, or not at all",
+   "args": [],
+   "env": {
+    "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"a\\\\nb\\\\nc\\\\n\\\"); setTimeout(() => {}, 30000)\"]}},{\"wait\":\"k\",\"contains\":\"c\\r\\n\"},{\"http\":\"GET /sessions/k/buffer?tail=99999999999\"},{\"http\":\"GET /sessions/k/buffer?tail=1e21&offset=1\"},{\"http\":\"GET /sessions/k/buffer?tail=999999999999999999999\"},{\"http\":\"GET /sessions/k/buffer?offset=abc&strip=1\"},{\"http\":\"GET /sessions/k/buffer?tail=4294967295\"},{\"http\":\"GET /sessions/k/buffer?tail=%201\"}]"
    },
    "handback": "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)"
   },

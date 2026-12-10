@@ -20,8 +20,30 @@
 //! Tested against src/server.ts itself, event by event, on generated
 //! scenarios (rs/parity/record.ts, rs/src/testdata/scenarios.json).
 
-use crate::js::{self, Json, Parsed};
+use crate::js::{self, JsString, Json, Parsed};
 use crate::server::{self, ReplayBuffer, TermSize, MIN_COLS, MIN_ROWS};
+
+/// The three git commands of GET /sessions/:key/git, in order.
+pub const GIT_ARGS: [&[&str]; 3] = [&["branch", "--show-current"], &["status", "--porcelain"], &["rev-list", "--left-right", "--count", "@{u}...HEAD"]];
+
+/// What `fetch` does once it has the head of a request: answer, or wait
+/// for the body (`await req.arrayBuffer()`, `await req.json()`).
+#[derive(Debug)]
+pub enum Head {
+    Done(Outcome),
+    /// Read the whole body, then [`Server::fetch_body`].
+    Body(Pending),
+}
+
+/// A request waiting for its body.
+#[derive(Debug, Clone)]
+pub enum Pending {
+    /// POST /sessions/:key/input: the PTY of the session found before the
+    /// body was read, and `?cr=1`.
+    Input { pty: usize, cr: bool },
+    /// POST /sessions/:key, its key decoded.
+    Create { key: String },
+}
 
 /// What `createSession` came to: the session, or bun-pty's `PTY spawn
 /// failed` (the program or the size could not be had), which the caller
@@ -57,13 +79,22 @@ pub trait World {
     fn cwd(&self) -> String;
     /// `existsSync(path)`.
     fn exists(&self, path: &str) -> bool;
-    /// bun-pty's native `bun_pty_spawn`: false where it fails (the program
+    /// bun-pty's native `bun_pty_spawn`, as the PTY numbered `pty`, with
+    /// the environment spawnPty builds: false where it fails (the program
     /// does not exist, a size it cannot take).
-    fn spawn_succeeds(&self, cmdline: &str, cols: f64, rows: f64) -> bool;
-    /// What `git -C <cwd> <args>` prints on stdout.
+    fn spawn(&self, pty: usize, cmdline: &str, cwd: &str, cols: f64, rows: f64, env: &[(String, String)]) -> bool;
+    /// `mkdirSync(path, { recursive: true })`: the message of what it
+    /// throws, if it does.
+    fn mkdir(&self, path: &str) -> Result<(), String>;
+    /// What `git -C <cwd> <args>` prints on stdout (for [`Server::fetch`];
+    /// [`Server::fetch_head`] leaves git to the caller).
     fn git(&self, cwd: &str, args: &str) -> String;
-    /// What `ws.send` returns for this client: below 0 when it is backed up.
+    /// What `ws.send` returned for this client's last frame: below 0 when
+    /// it is backed up.
     fn send_result(&self, client: usize) -> f64;
+    /// Does what an effect says, as it happens (the recorder's stand-ins
+    /// only keep the list).
+    fn act(&self, _effect: &Effect) {}
 }
 
 /// A request as `fetch` sees it.
@@ -80,20 +111,45 @@ pub struct Request {
     pub body: Vec<u8>,
     /// `server.requestIP(req)?.address`.
     pub ip: String,
+    /// `new URL(req.url)` throws (bun made req.url a bare path).
+    pub invalid_url: bool,
 }
 
 /// What `fetch` answers.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Outcome {
-    Response { status: u16, content_type: &'static str, body: Vec<u8> },
+    Response {
+        status: u16,
+        content_type: &'static str,
+        body: Vec<u8>,
+    },
     /// `renderTerminalBuffer(data, cols, rows, tail, offset)`, answered as
     /// text/plain; charset=utf-8.
-    Render { data: Vec<u8>, cols: f64, rows: f64, tail: usize, offset: usize },
+    Render {
+        data: Vec<u8>,
+        cols: f64,
+        rows: f64,
+        tail: f64,
+        offset: f64,
+    },
     /// `/summary`: `renderTerminalBuffer(data, cols, rows, 1)`, summarised,
     /// with `sessionKey` and `lastActivity` after the summary's fields.
-    Summary { data: Vec<u8>, cols: f64, rows: f64, session_key: String, last_activity: f64 },
+    Summary {
+        data: Vec<u8>,
+        cols: f64,
+        rows: f64,
+        session_key: String,
+        last_activity: f64,
+    },
     /// The request became the WebSocket of this client (ws_open follows).
-    Upgrade { client: usize },
+    Upgrade {
+        client: usize,
+    },
+    /// `git -C <cwd>` with each of [`GIT_ARGS`], then [`git_answer`] of
+    /// what they printed (from [`Server::fetch_head`] only).
+    Git {
+        cwd: String,
+    },
     /// The TypeScript throws here, or does something this module does not
     /// reproduce; the reason says which.
     Unported(&'static str),
@@ -144,8 +200,8 @@ struct Session {
     clients: Vec<usize>,
     cols: f64,
     rows: f64,
-    cmd: Vec<String>,
-    cwd: String,
+    cmd: Vec<JsString>,
+    cwd: JsString,
     started_at: f64,
     last_activity: f64,
     exited: bool,
@@ -176,6 +232,10 @@ pub struct Server {
     pub effects: Vec<Effect>,
 }
 
+/// What JavaScriptCore says where validateCwd calls `raw.replace` on a
+/// truthy value that is not a string (a number, true, an array, an object).
+pub const REPLACE_IS_NOT_A_FUNCTION: &str = "raw.replace is not a function. (In 'raw.replace(/\\\\/g, \"/\")', 'raw.replace' is undefined)";
+
 /// `[session ended]`, as the PTY's end adds it to the buffer and the clients.
 pub const SESSION_ENDED: &[u8] = b"\r\n\x1b[33m[session ended]\x1b[0m\r\n";
 
@@ -185,6 +245,17 @@ fn text_response(status: u16, text: &str) -> Outcome {
 
 fn json_response(status: u16, text: String) -> Outcome {
     Outcome::Response { status, content_type: "application/json;charset=utf-8", body: text.into_bytes() }
+}
+
+/// How the routes left a request: answered, or waiting for its body.
+enum Routed {
+    Answer(Outcome),
+    Wait(Pending),
+}
+
+/// `invalidKey(raw)`: 400, for a key decodeURIComponent throws on.
+fn invalid_key(raw: &str) -> Outcome {
+    text_response(400, &format!("invalid session key: {raw}"))
 }
 
 /// `/^\/<prefix>\/([^/]+)<suffix>$/`: the segment, if the path is that.
@@ -206,25 +277,31 @@ impl Server {
         self.table.retain(|(k, _)| k != key);
     }
 
+    /// An effect, done by the World as it happens and kept in [`Server::effects`].
+    fn push(&mut self, world: &dyn World, effect: Effect) {
+        world.act(&effect);
+        self.effects.push(effect);
+    }
+
     fn send(&mut self, world: &dyn World, client: usize, frame: Frame) -> f64 {
-        self.effects.push(Effect::Send { client, frame });
+        self.push(world, Effect::Send { client, frame });
         world.send_result(client)
     }
 
     // ── bun-pty's Terminal ─────────────────────────────────────────────
 
-    fn pty_write(&mut self, pty: usize, text: &str) {
+    fn pty_write(&mut self, world: &dyn World, pty: usize, text: &str) {
         if self.ptys[pty].closing {
             return;
         }
-        self.effects.push(Effect::PtyWrite { pty, bytes: text.as_bytes().to_vec() });
+        self.push(world, Effect::PtyWrite { pty, bytes: text.as_bytes().to_vec() });
     }
 
-    fn pty_resize(&mut self, pty: usize, cols: f64, rows: f64) {
+    fn pty_resize(&mut self, world: &dyn World, pty: usize, cols: f64, rows: f64) {
         if self.ptys[pty].closing {
             return;
         }
-        self.effects.push(Effect::PtyResize { pty, cols, rows });
+        self.push(world, Effect::PtyResize { pty, cols, rows });
     }
 
     /// `kill()`: once; bun-pty reports the exit at once, whether or not the
@@ -234,7 +311,7 @@ impl Server {
             return Ok(());
         }
         self.ptys[pty].closing = true;
-        self.effects.push(Effect::PtyKill { pty });
+        self.push(world, Effect::PtyKill { pty });
         let session = self.ptys[pty].session;
         self.on_exit(world, session)
     }
@@ -275,31 +352,45 @@ impl Server {
     // ── createSession and its listeners ────────────────────────────────
 
     /// `createSession(key, cmd, cols, rows, cwd)`.
-    fn create_session(&mut self, world: &dyn World, key: &str, cmd: Vec<String>, cols: f64, rows: f64, cwd: String) -> Result<Created, &'static str> {
+    fn create_session(&mut self, world: &dyn World, key: &str, cmd: Vec<JsString>, cols: f64, rows: f64, cwd: JsString) -> Result<Created, &'static str> {
         if let Some(existing) = self.live(key) {
-            self.effects.push(Effect::Stdout(format!("[term] replacing existing session {key}")));
+            self.push(world, Effect::Stdout(format!("[term] replacing existing session {key}")));
             let pty = self.sessions[existing].pty;
             self.pty_kill(world, pty)?;
             self.forget(key);
         }
         // spawnPty
-        let line = server::spawn_line(&cmd, cols, rows, &cwd).ok_or("a size whose JavaScript spelling is not reproduced")?;
-        self.effects.push(Effect::Stdout(line));
-        let cmdline: Vec<String> = cmd.iter().map(|c| server::sh_quote(c)).collect();
+        let lossy: Vec<String> = cmd.iter().map(JsString::lossy).collect();
+        let cwd_text = cwd.lossy();
+        let line = server::spawn_line(&lossy, cols, rows, &cwd_text).ok_or("a size whose JavaScript spelling is not reproduced")?;
+        self.push(world, Effect::Stdout(line));
+        let cmdline: Vec<String> = lossy.iter().map(|c| server::sh_quote(c)).collect();
         let cmdline = cmdline.join(" ");
-        if !world.spawn_succeeds(&cmdline, cols, rows) {
-            self.effects.push(Effect::SpawnFailed { cmdline });
+        let env = server::pty_env(&world.env_list(), &self.config.hostname, &self.config.zdotdir, &cwd_text);
+        if !world.spawn(self.ptys.len(), &cmdline, &cwd_text, cols, rows, &env) {
+            self.push(world, Effect::SpawnFailed { cmdline });
             return Ok(Created::SpawnFailed);
         }
-        let env = server::pty_env(&world.env_list(), &self.config.hostname, &self.config.zdotdir, &cwd);
         let pty = self.ptys.len();
         let id = self.sessions.len();
         self.ptys.push(Pty { session: id, ..Pty::default() });
-        self.effects.push(Effect::Spawn { pty, cmdline, cwd: cwd.clone(), cols, rows, env });
+        self.push(world, Effect::Spawn { pty, cmdline, cwd: cwd_text.clone(), cols, rows, env });
         let now = world.now();
-        self.sessions.push(Session { key: key.to_string(), pty, buffer: ReplayBuffer::default(), clients: Vec::new(), cols, rows, cmd: cmd.clone(), cwd: cwd.clone(), started_at: now, last_activity: now, exited: false });
+        self.sessions.push(Session {
+            key: key.to_string(),
+            pty,
+            buffer: ReplayBuffer::default(),
+            clients: Vec::new(),
+            cols,
+            rows,
+            cmd: cmd.clone(),
+            cwd: cwd.clone(),
+            started_at: now,
+            last_activity: now,
+            exited: false,
+        });
         self.table.push((key.to_string(), id));
-        self.effects.push(Effect::Stdout(format!("[term] created session {key} → {} in {cwd}", cmd.join(" "))));
+        self.push(world, Effect::Stdout(format!("[term] created session {key} → {} in {cwd_text}", lossy.join(" "))));
         Ok(Created::Session(id))
     }
 
@@ -307,13 +398,13 @@ impl Server {
         self.sessions[id].last_activity = world.now();
         let pty = self.sessions[id].pty;
         for reply in server::query_replies(data) {
-            self.pty_write(pty, reply);
+            self.pty_write(world, pty, reply);
         }
         self.sessions[id].buffer.push(data.to_vec());
         let cwd_message = match server::osc7_cwd(data) {
-            Some(path) if !path.is_empty() && path != self.sessions[id].cwd => {
+            Some(path) if !path.is_empty() && !self.sessions[id].cwd.is(&path) => {
                 let message = format!("{{\"type\":\"cwd\",\"path\":{}}}", js::json_string(&path));
-                self.sessions[id].cwd = path;
+                self.sessions[id].cwd = JsString::new(&path);
                 Some(message)
             }
             _ => None,
@@ -336,7 +427,7 @@ impl Server {
             return Ok(());
         }
         let key = self.sessions[id].key.clone();
-        self.effects.push(Effect::Stdout(format!("[term] session {key} PTY exited")));
+        self.push(world, Effect::Stdout(format!("[term] session {key} PTY exited")));
         self.sessions[id].buffer.push(SESSION_ENDED.to_vec());
         for client in self.sessions[id].clients.clone() {
             self.send(world, client, Frame::Binary(SESSION_ENDED.to_vec()));
@@ -351,6 +442,17 @@ impl Server {
     fn apply_resize(&mut self, world: &dyn World, key: &str) {
         self.timer_order += 1;
         self.timers.insert(key.to_string(), (world.now() + 50.0, self.timer_order));
+    }
+
+    /// Whether a timer is due.
+    pub fn timers_due(&self, world: &dyn World) -> bool {
+        let now = world.now();
+        self.timers.values().any(|(at, _)| *at <= now)
+    }
+
+    /// Whether the PTY's read loop has stopped (`_closing`: it was killed).
+    pub fn pty_closing(&self, pty: usize) -> bool {
+        self.ptys.get(pty).is_some_and(|p| p.closing)
     }
 
     /// The clock has moved on: the timers that are due fire, in the order
@@ -379,8 +481,10 @@ impl Server {
         self.sessions[id].cols = next.cols;
         self.sessions[id].rows = next.rows;
         let pty = self.sessions[id].pty;
-        self.pty_resize(pty, next.cols, next.rows);
-        let Some(message) = size_frame(next.cols, next.rows) else { return };
+        self.pty_resize(world, pty, next.cols, next.rows);
+        let Some(message) = size_frame(next.cols, next.rows) else {
+            return;
+        };
         for client in self.sessions[id].clients.clone() {
             self.send(world, client, Frame::Text(message.clone()));
         }
@@ -388,15 +492,68 @@ impl Server {
 
     // ── fetch ──────────────────────────────────────────────────────────
 
-    /// The `fetch` handler of Bun.serve.
+    /// The `fetch` handler of Bun.serve, for a whole request, git run
+    /// through the World.
     pub fn fetch(&mut self, world: &dyn World, req: &Request) -> Outcome {
-        match self.fetch_inner(world, req) {
-            Ok(outcome) => outcome,
-            Err(reason) => Outcome::Unported(reason),
+        let outcome = match self.fetch_head(world, req) {
+            Head::Done(outcome) => outcome,
+            Head::Body(pending) => self.fetch_body(world, &pending, &req.body),
+        };
+        match outcome {
+            Outcome::Git { cwd } => {
+                let outputs: Vec<String> = GIT_ARGS.iter().map(|args| world.git(&cwd, &args.join(" "))).collect();
+                git_answer(&outputs[0], &outputs[1], &outputs[2])
+            }
+            outcome => outcome,
         }
     }
 
-    fn fetch_inner(&mut self, world: &dyn World, req: &Request) -> Result<Outcome, &'static str> {
+    /// The `fetch` handler up to its first `await` of the body: `req.body`
+    /// is not read here.
+    pub fn fetch_head(&mut self, world: &dyn World, req: &Request) -> Head {
+        match self.fetch_inner(world, req) {
+            Ok(head) => head,
+            Err(message) => Head::Done(self.error(world, message)),
+        }
+    }
+
+    /// The server's `error` handler, for a `fetch` that threw: the message
+    /// on stderr, and 500.
+    fn error(&mut self, world: &dyn World, message: &str) -> Outcome {
+        self.push(world, Effect::Stderr(format!("[term] request failed: {message}")));
+        text_response(500, &format!("internal error: {message}"))
+    }
+
+    /// The rest of the `fetch` handler, once the body is read.
+    pub fn fetch_body(&mut self, world: &dyn World, pending: &Pending, body: &[u8]) -> Outcome {
+        match pending {
+            Pending::Input { pty, cr } => {
+                self.pty_write(world, *pty, &js::text_decode(body));
+                if *cr {
+                    self.pty_write(world, *pty, "\r");
+                }
+                text_response(200, "ok")
+            }
+            Pending::Create { key } => match self.post_session(world, key, body) {
+                Ok(outcome) => outcome,
+                Err(message) => self.error(world, message),
+            },
+        }
+    }
+
+    fn fetch_inner(&mut self, world: &dyn World, req: &Request) -> Result<Head, &'static str> {
+        self.route(world, req).map(|outcome| match outcome {
+            Routed::Answer(outcome) => Head::Done(outcome),
+            Routed::Wait(pending) => Head::Body(pending),
+        })
+    }
+
+    fn route(&mut self, world: &dyn World, req: &Request) -> Result<Routed, &'static str> {
+        use Routed::Answer;
+        // new URL(req.url) threw (a Host that is no host): 400.
+        if req.invalid_url {
+            return Ok(Answer(text_response(400, "invalid request URL")));
+        }
         let params = js::search_params(&req.search);
         let param = |name: &str| js::search_param(&params, name);
         let path = req.pathname.as_str();
@@ -410,7 +567,7 @@ impl Server {
                     None => param("key").unwrap_or(""),
                 };
                 if key != self.config.access_key {
-                    return Ok(text_response(401, "Unauthorized"));
+                    return Ok(Answer(text_response(401, "Unauthorized")));
                 }
             }
         }
@@ -420,23 +577,26 @@ impl Server {
             if let Some((owner, repo)) = rest.split_once('/') {
                 if !owner.is_empty() && !repo.is_empty() && !repo.contains('/') {
                     if self.config.repo_base.is_empty() {
-                        return Ok(text_response(404, "WTX_REPO_BASE not configured"));
+                        return Ok(Answer(text_response(404, "WTX_REPO_BASE not configured")));
                     }
                     let folder = format!("{}/{owner}/{repo}", self.config.repo_base);
-                    let views: Vec<server::SessionView> = self.table.iter().map(|(_, id)| server::SessionView { cwd: &self.sessions[*id].cwd, last_activity: self.sessions[*id].last_activity }).collect();
+                    let views: Vec<server::SessionView> =
+                        self.table.iter().map(|(_, id)| server::SessionView { cwd: &self.sessions[*id].cwd, last_activity: self.sessions[*id].last_activity }).collect();
                     let body = server::status_for_repo(&views, &folder, world.now()).ok_or("a time whose JavaScript spelling is not reproduced")?;
-                    return Ok(Outcome::Response { status: 200, content_type: "application/json", body: body.into_bytes() });
+                    return Ok(Answer(Outcome::Response { status: 200, content_type: "application/json", body: body.into_bytes() }));
                 }
             }
         }
 
         if path == "/sessions" {
             let body = self.sessions_json().ok_or("a size whose JavaScript spelling is not reproduced")?;
-            return Ok(Outcome::Response { status: 200, content_type: "application/json", body: body.into_bytes() });
+            return Ok(Answer(Outcome::Response { status: 200, content_type: "application/json", body: body.into_bytes() }));
         }
 
         if let Some(key) = one_segment(path, "/sessions/", "/buffer") {
-            let Some(id) = self.live(key) else { return Ok(text_response(404, "session not found")) };
+            let Some(id) = self.live(key) else {
+                return Ok(Answer(text_response(404, "session not found")));
+            };
             let data = self.sessions[id].buffer.merged();
             // tailStr ? Math.max(0, parseInt(tailStr)) : 0
             let count = |name: &str| -> Result<f64, &'static str> {
@@ -447,75 +607,77 @@ impl Server {
             };
             let (tail, offset) = (count("tail")?, count("offset")?);
             if param("strip") == Some("1") || tail > 0.0 || offset > 0.0 {
-                let whole = |x: f64| if x > 0.0 { x as usize } else { 0 };
                 let session = &self.sessions[id];
-                return Ok(Outcome::Render { data, cols: session.cols, rows: session.rows, tail: whole(tail), offset: whole(offset) });
+                return Ok(Answer(Outcome::Render { data, cols: session.cols, rows: session.rows, tail, offset }));
             }
-            return Ok(Outcome::Response { status: 200, content_type: "application/octet-stream", body: data });
+            return Ok(Answer(Outcome::Response { status: 200, content_type: "application/octet-stream", body: data }));
         }
 
         if path == "/summary" {
             let cwd = param("cwd").unwrap_or("");
             if cwd.is_empty() {
-                return Ok(text_response(400, "missing cwd"));
+                return Ok(Answer(text_response(400, "missing cwd")));
             }
             let views: Vec<server::SessionView> = self.table.iter().map(|(_, id)| server::SessionView { cwd: &self.sessions[*id].cwd, last_activity: 0.0 }).collect();
-            return Ok(match server::summary_session(&views, cwd) {
+            return Ok(Answer(match server::summary_session(&views, cwd) {
                 None => json_response(200, "null".into()),
                 Some(at) => {
                     let (key, id) = self.table[at].clone();
                     let session = &self.sessions[id];
                     Outcome::Summary { data: session.buffer.merged(), cols: session.cols, rows: session.rows, session_key: key, last_activity: session.last_activity }
                 }
-            });
+            }));
         }
 
         if let Some(raw) = one_segment(path, "/sessions/", "/git") {
             if req.method == "GET" {
-                let key = js::decode_uri_component(raw).ok_or("decodeURIComponent throws a URIError")?;
-                let Some(id) = self.live(&key) else { return Ok(text_response(404, "session not found")) };
-                let cwd = self.sessions[id].cwd.clone();
-                let mut outputs = Vec::new();
-                for args in ["branch --show-current", "status --porcelain", "rev-list --left-right --count @{u}...HEAD"] {
-                    self.effects.push(Effect::Git { args: args.into(), cwd: cwd.clone() });
-                    outputs.push(js::trim(&world.git(&cwd, args)).to_string());
+                let Some(key) = js::decode_uri_component(raw) else {
+                    return Ok(Answer(invalid_key(raw)));
+                };
+                let Some(id) = self.live(&key) else {
+                    return Ok(Answer(text_response(404, "session not found")));
+                };
+                let cwd = self.sessions[id].cwd.lossy();
+                for args in GIT_ARGS {
+                    self.push(world, Effect::Git { args: args.join(" "), cwd: cwd.clone() });
                 }
-                return Ok(json_response(200, git_json(&outputs[0], &outputs[1], &outputs[2]).ok_or("a count whose JavaScript spelling is not reproduced")?));
+                return Ok(Answer(Outcome::Git { cwd }));
             }
         }
 
         if let Some(key) = one_segment(path, "/sessions/", "/input") {
             if req.method == "POST" {
-                let Some(id) = self.live(key) else { return Ok(text_response(404, "session not found")) };
-                let pty = self.sessions[id].pty;
-                self.pty_write(pty, &js::text_decode(&req.body));
-                if param("cr") == Some("1") {
-                    self.pty_write(pty, "\r");
-                }
-                return Ok(text_response(200, "ok"));
+                let Some(id) = self.live(key) else {
+                    return Ok(Answer(text_response(404, "session not found")));
+                };
+                return Ok(Routed::Wait(Pending::Input { pty: self.sessions[id].pty, cr: param("cr") == Some("1") }));
             }
         }
 
         if let Some(raw) = one_segment(path, "/sessions/", "") {
-            let key = js::decode_uri_component(raw).ok_or("decodeURIComponent throws a URIError")?;
+            let Some(key) = js::decode_uri_component(raw) else {
+                return Ok(Answer(invalid_key(raw)));
+            };
             if req.method == "POST" {
-                return self.post_session(world, &key, &req.body);
+                return Ok(Routed::Wait(Pending::Create { key }));
             }
             if req.method == "DELETE" {
-                let Some(id) = self.live(&key) else { return Ok(text_response(404, "session not found")) };
+                let Some(id) = self.live(&key) else {
+                    return Ok(Answer(text_response(404, "session not found")));
+                };
                 let pty = self.sessions[id].pty;
                 self.pty_kill(world, pty)?;
                 self.forget(&key);
-                return Ok(text_response(200, "ok"));
+                return Ok(Answer(text_response(200, "ok")));
             }
         }
 
         if req.websocket {
             let client = self.clients.len();
             self.clients.push(Client { search: req.search.clone(), ..Client::default() });
-            return Ok(Outcome::Upgrade { client });
+            return Ok(Answer(Outcome::Upgrade { client }));
         }
-        Ok(text_response(426, "WebSocket upgrade expected"))
+        Ok(Answer(text_response(426, "WebSocket upgrade expected")))
     }
 
     /// POST /sessions/:key.
@@ -528,57 +690,69 @@ impl Server {
         };
         // `?? {}`: a body of null takes the defaults.
         let body = if body == Json::Null { Json::Object(Vec::new()) } else { body };
-        let cmd: Vec<String> = match body.get("cmd") {
-            Some(Json::Array(items)) if !items.is_empty() => items.iter().map(|item| if let Json::String(s) = item { Ok(s.clone()) } else { Err("a cmd that is not all strings") }).collect::<Result<_, _>>()?,
-            _ => vec![world.env("SHELL").filter(|s| !s.is_empty()).unwrap_or_else(|| "bash".into())],
-        };
-        // sessionSize(Number(body.x ?? default), MIN), and 400 for what is no size.
-        let size = |name: &str, min: f64, default: f64| -> Result<Result<f64, String>, &'static str> {
-            let value = match body.get(name) {
-                None | Some(Json::Null) => return Ok(Ok(server::session_size(default, min).expect("the default size"))),
-                Some(value) => value,
-            };
-            let number = value.to_number().ok_or("a size that is an array or an object")?;
-            match server::session_size(number, min) {
-                Some(size) => Ok(Ok(size)),
-                None => Ok(Err(format!("invalid {name}: {}", js::json_stringify(value).ok_or("a size whose JavaScript spelling is not reproduced")?))),
-            }
-        };
-        let cols = match size("cols", MIN_COLS, 80.0)? {
-            Ok(cols) => cols,
-            Err(message) => return Ok(text_response(400, &message)),
-        };
-        let rows = match size("rows", MIN_ROWS, 24.0)? {
-            Ok(rows) => rows,
-            Err(message) => return Ok(text_response(400, &message)),
-        };
-        // body.cwd ?? process.env.WTX_DEFAULT_CWD ?? process.cwd()
-        let raw = match body.get("cwd") {
-            None | Some(Json::Null) => Some(world.env("WTX_DEFAULT_CWD").unwrap_or_else(|| world.cwd())),
-            Some(Json::String(s)) => Some(s.clone()),
-            Some(value) if !value.truthy() => None,
-            Some(_) => return Err("a cwd that is not a string: JavaScriptCore's own TypeError message"),
-        };
-        let cwd = match server::validate_cwd(raw.as_deref(), |p| world.exists(p)) {
-            Ok((cwd, make)) => {
-                if make {
-                    self.effects.push(Effect::Mkdir(cwd.clone()));
+        let cmd: Vec<JsString> = match body.get("cmd") {
+            Some(Json::Array(items)) if !items.is_empty() => {
+                // Strings without a NUL, the first not empty.
+                let strings: Option<Vec<JsString>> = items.iter().map(|item| if let Json::String(s) = item { (!s.0.contains(&0)).then(|| s.clone()) } else { None }).collect();
+                match strings.filter(|strings| !strings[0].is_empty()) {
+                    Some(strings) => strings,
+                    None => return Ok(text_response(400, &format!("invalid cmd: {}", js::json_stringify(body.get("cmd").unwrap())))),
                 }
-                cwd
             }
+            _ => vec![JsString::new(&world.env("SHELL").filter(|s| !s.is_empty()).unwrap_or_else(|| "bash".into()))],
+        };
+        // sessionSize(Number(body.x ?? default), MIN), both before either is
+        // checked; Number() of an object with a toString of its own throws.
+        let number = |name: &str, default: f64| -> Result<f64, &'static str> {
+            match body.get(name) {
+                None | Some(Json::Null) => Ok(default),
+                Some(value) => value.to_number(),
+            }
+        };
+        let cols = server::session_size(number("cols", 80.0)?, MIN_COLS);
+        let rows = server::session_size(number("rows", 24.0)?, MIN_ROWS);
+        let (cols, rows) = match (cols, rows) {
+            (Some(cols), Some(rows)) => (cols, rows),
+            (cols, _) => {
+                let name = if cols.is_none() { "cols" } else { "rows" };
+                let shown = js::json_stringify(body.get(name).expect("a size that is not the default"));
+                return Ok(text_response(400, &format!("invalid {name}: {shown}")));
+            }
+        };
+        // body.cwd ?? process.env.WTX_DEFAULT_CWD ?? process.cwd(), a string.
+        let raw = match body.get("cwd") {
+            None | Some(Json::Null) => JsString::new(&world.env("WTX_DEFAULT_CWD").unwrap_or_else(|| world.cwd())),
+            Some(Json::String(s)) => s.clone(),
+            Some(value) => return Ok(text_response(400, &format!("invalid cwd: {}", js::json_stringify(value)))),
+        };
+        let cwd = match self.validate_cwd(world, Some(&raw)) {
+            Ok(cwd) => cwd,
             Err(message) => return Ok(text_response(400, &message)),
         };
         if let Created::SpawnFailed = self.create_session(world, key, cmd.clone(), cols, rows, cwd.clone())? {
-            let message = format!("could not start {}: PTY spawn failed", cmd[0]);
-            self.effects.push(Effect::Stderr(format!("[term] {message}")));
+            let message = format!("could not start {}: PTY spawn failed", cmd[0].lossy());
+            self.push(world, Effect::Stderr(format!("[term] {message}")));
             return Ok(text_response(500, &message));
         }
-        let cmd_json: Vec<String> = cmd.iter().map(|c| js::json_string(c)).collect();
+        let cmd_json: Vec<String> = cmd.iter().map(JsString::json).collect();
         let number = |x: f64| js::json_number(x).ok_or("a size whose JavaScript spelling is not reproduced");
-        Ok(json_response(
-            201,
-            format!("{{\"key\":{},\"cmd\":[{}],\"cwd\":{},\"cols\":{},\"rows\":{}}}", js::json_string(key), cmd_json.join(","), js::json_string(&cwd), number(cols)?, number(rows)?),
-        ))
+        Ok(json_response(201, format!("{{\"key\":{},\"cmd\":[{}],\"cwd\":{},\"cols\":{},\"rows\":{}}}", js::json_string(key), cmd_json.join(","), cwd.json(), number(cols)?, number(rows)?)))
+    }
+
+    /// `validateCwd(raw)`: the directory, made when it does not exist; or the
+    /// message of what it threw.
+    /// Its checks look at ASCII only, and a path crosses into UTF-8, so a
+    /// lone surrogate (as U+FFFD) changes nothing but the string kept.
+    fn validate_cwd(&mut self, world: &dyn World, raw: Option<&JsString>) -> Result<JsString, String> {
+        let lossy = raw.map(JsString::lossy);
+        let (cwd, make) = server::validate_cwd(lossy.as_deref(), |p| world.exists(p))?;
+        if make {
+            self.push(world, Effect::Mkdir(cwd.clone()));
+            world.mkdir(&cwd)?;
+        }
+        // raw.replace(/\\/g, "/")
+        let units = raw.map(|r| r.0.iter().map(|u| if *u == u16::from(b'\\') { u16::from(b'/') } else { *u }).collect()).unwrap_or_default();
+        Ok(JsString(units))
     }
 
     /// `JSON.stringify(list, null, 2)` of GET /sessions.
@@ -589,11 +763,11 @@ impl Server {
         let mut items = Vec::new();
         for (key, id) in &self.table {
             let s = &self.sessions[*id];
-            let cmd: Vec<String> = s.cmd.iter().map(|c| format!("      {}", js::json_string(c))).collect();
+            let cmd: Vec<String> = s.cmd.iter().map(|c| format!("      {}", c.json())).collect();
             items.push(format!(
                 "  {{\n    \"key\": {},\n    \"cwd\": {},\n    \"cmd\": [\n{}\n    ],\n    \"cols\": {},\n    \"rows\": {},\n    \"clients\": {},\n    \"bufferBytes\": {},\n    \"startedAt\": {},\n    \"lastActivity\": {},\n    \"exited\": {}\n  }}",
                 js::json_string(key),
-                js::json_string(&s.cwd),
+                s.cwd.json(),
                 cmd.join(",\n"),
                 js::json_number(s.cols)?,
                 js::json_number(s.rows)?,
@@ -626,24 +800,19 @@ impl Server {
             (Err(message), _) | (_, Err(message)) => return self.refuse(world, client, message, 1008, None),
         };
         let explicit = param("session").filter(|s| !s.is_empty());
-        let mut cwd = String::new();
+        let mut cwd = JsString::default();
         if explicit.is_none() {
-            match server::validate_cwd(param("cwd").as_deref(), |p| world.exists(p)) {
-                Ok((resolved, make)) => {
-                    if make {
-                        self.effects.push(Effect::Mkdir(resolved.clone()));
-                    }
-                    cwd = resolved;
-                }
+            match self.validate_cwd(world, param("cwd").map(|c| JsString::new(&c)).as_ref()) {
+                Ok(resolved) => cwd = resolved,
                 Err(message) => return self.refuse(world, client, message, 1008, None),
             }
         }
-        let key = explicit.clone().unwrap_or_else(|| server::session_name(&cwd));
+        let key = explicit.clone().unwrap_or_else(|| server::session_name(&cwd.lossy()));
         self.clients[client].session_key = Some(key.clone());
         let mut session = self.live(&key);
         if let Some(id) = session {
             if self.sessions[id].exited && explicit.is_none() {
-                self.effects.push(Effect::Stdout(format!("[term] session {key} exited, creating fresh session")));
+                self.push(world, Effect::Stdout(format!("[term] session {key} exited, creating fresh session")));
                 self.forget(&key);
                 session = None;
             }
@@ -653,11 +822,11 @@ impl Server {
             None => {
                 if explicit.is_some() {
                     self.send(world, client, Frame::Binary(format!("\x1b[31msession \"{key}\" not found\x1b[0m\r\n").into_bytes()));
-                    self.effects.push(Effect::Close { client, code: 1008, reason: "session not found".into() });
+                    self.push(world, Effect::Close { client, code: 1008, reason: "session not found".into() });
                     return Ok(());
                 }
                 let shell = world.env("SHELL").filter(|s| !s.is_empty()).unwrap_or_else(|| "bash".into());
-                match self.create_session(world, &key, vec![shell.clone()], cols, rows, cwd)? {
+                match self.create_session(world, &key, vec![JsString::new(&shell)], cols, rows, cwd)? {
                     Created::Session(id) => id,
                     Created::SpawnFailed => {
                         let message = format!("could not start {shell}: PTY spawn failed");
@@ -686,65 +855,68 @@ impl Server {
     /// (its reason the message, unless given).
     fn refuse(&mut self, world: &dyn World, client: usize, message: String, code: u16, reason: Option<&str>) -> Result<(), &'static str> {
         let reason = reason.map(str::to_string).unwrap_or_else(|| message.clone());
-        if reason.len() > 123 {
-            return Err("a close reason longer than a WebSocket close frame holds");
-        }
-        self.effects.push(Effect::Stderr(format!("[term] rejecting connection: {message}")));
+        self.push(world, Effect::Stderr(format!("[term] rejecting connection: {message}")));
         self.send(world, client, Frame::Binary(format!("\x1b[31m{message}\x1b[0m\r\n").into_bytes()));
-        self.effects.push(Effect::Close { client, code, reason });
+        self.push(world, Effect::Close { client, code, reason });
         Ok(())
     }
 
     /// `websocket.message`.
     pub fn ws_message(&mut self, world: &dyn World, client: usize, message: &Frame) -> Result<(), &'static str> {
-        let Some(key) = self.clients[client].session_key.clone() else { return Ok(()) };
-        let Some(id) = self.live(&key) else { return Ok(()) };
+        let Some(key) = self.clients[client].session_key.clone() else {
+            return Ok(());
+        };
+        let Some(id) = self.live(&key) else {
+            return Ok(());
+        };
         let pty = self.sessions[id].pty;
         match message {
             Frame::Text(text) => {
+                // Within a try: what throws (JSON.parse, null.type, Number() of
+                // an object with a toString of its own) goes to the PTY.
                 match js::json_parse(text) {
-                    Parsed::Unsupported => return Err("JSON that this module does not parse as JSON.parse does"),
+                    Parsed::Unsupported => return Err("JSON nested deeper than this module parses"),
                     Parsed::Invalid | Parsed::Value(Json::Null) => {}
                     Parsed::Value(parsed) => {
                         let kind = parsed.get("type");
-                        if kind == Some(&Json::String("resize".into())) {
+                        if kind.is_some_and(|k| k.is_str("resize")) {
                             let cols = parsed.get("cols").filter(|v| v.truthy());
                             let rows = parsed.get("rows").filter(|v| v.truthy());
                             if let (Some(cols), Some(rows)) = (cols, rows) {
-                                let cols = cols.to_number().ok_or("a size that is an array or an object")?;
-                                let rows = rows.to_number().ok_or("a size that is an array or an object")?;
-                                self.clients[client].cap = Some(server::client_cap(cols, rows));
-                                self.apply_resize(world, &key);
+                                if let (Ok(cols), Ok(rows)) = (cols.to_number(), rows.to_number()) {
+                                    self.clients[client].cap = Some(server::client_cap(cols, rows));
+                                    self.apply_resize(world, &key);
+                                    return Ok(());
+                                }
+                                self.pty_write(world, pty, text);
                                 return Ok(());
                             }
                         }
-                        if kind == Some(&Json::String("ping".into())) {
+                        if kind.is_some_and(|k| k.is_str("ping")) {
                             let t = match parsed.get("t") {
-                                None | Some(Json::Null) => js::json_number(world.now()),
-                                Some(Json::Number(x)) => js::json_number(*x),
-                                Some(Json::String(s)) => Some(js::json_string(s)),
-                                Some(Json::Bool(b)) => Some(b.to_string()),
-                                Some(_) => None,
-                            }
-                            .ok_or("a ping whose t this module does not write as JSON.stringify does")?;
+                                None | Some(Json::Null) => js::json_number(world.now()).unwrap_or_default(),
+                                Some(value) => js::json_stringify(value),
+                            };
                             self.send(world, client, Frame::Text(format!("{{\"type\":\"pong\",\"t\":{t}}}")));
                             return Ok(());
                         }
                     }
                 }
-                self.pty_write(pty, text);
+                self.pty_write(world, pty, text);
             }
-            Frame::Binary(bytes) => self.pty_write(pty, &js::text_decode(bytes)),
+            Frame::Binary(bytes) => self.pty_write(world, pty, &js::text_decode(bytes)),
         }
         Ok(())
     }
 
     /// `websocket.close`.
     pub fn ws_close(&mut self, world: &dyn World, client: usize) {
-        let Some(key) = self.clients[client].session_key.clone() else { return };
+        let Some(key) = self.clients[client].session_key.clone() else {
+            return;
+        };
         let Some(id) = self.live(&key) else { return };
         self.sessions[id].clients.retain(|c| *c != client);
-        self.effects.push(Effect::Stdout(format!("[term] client disconnected from {key} ({} remaining)", self.sessions[id].clients.len())));
+        self.push(world, Effect::Stdout(format!("[term] client disconnected from {key} ({} remaining)", self.sessions[id].clients.len())));
         self.apply_resize(world, &key);
     }
 }
@@ -754,7 +926,16 @@ fn size_frame(cols: f64, rows: f64) -> Option<String> {
     Some(format!("{{\"type\":\"size\",\"cols\":{},\"rows\":{}}}", js::json_number(cols)?, js::json_number(rows)?))
 }
 
-/// GET /sessions/:key/git from git's three outputs, each trimmed.
+/// GET /sessions/:key/git's answer from what git printed for each of
+/// [`GIT_ARGS`] (trimmed here, as the TypeScript trims them).
+pub fn git_answer(branch: &str, porcelain: &str, ab: &str) -> Outcome {
+    match git_json(js::trim(branch), js::trim(porcelain), js::trim(ab)) {
+        Some(body) => json_response(200, body),
+        None => Outcome::Unported("a count whose JavaScript spelling is not reproduced"),
+    }
+}
+
+/// The JSON of GET /sessions/:key/git from git's three outputs, each trimmed.
 fn git_json(branch: &str, porcelain: &str, ab: &str) -> Option<String> {
     let lines: Vec<Vec<u16>> = if porcelain.is_empty() { Vec::new() } else { porcelain.split('\n').filter(|l| !l.is_empty()).map(|l| l.encode_utf16().collect()).collect() };
     // l[0] and l[1] are UTF-16 code units.
@@ -815,8 +996,11 @@ mod tests {
         fn exists(&self, path: &str) -> bool {
             self.existing.contains(path)
         }
-        fn spawn_succeeds(&self, cmdline: &str, cols: f64, rows: f64) -> bool {
+        fn spawn(&self, _pty: usize, cmdline: &str, _cwd: &str, cols: f64, rows: f64, _env: &[(String, String)]) -> bool {
             !cmdline.contains("no-such") && cols.is_finite() && rows.is_finite()
+        }
+        fn mkdir(&self, _path: &str) -> Result<(), String> {
+            Ok(())
         }
         fn git(&self, _cwd: &str, args: &str) -> String {
             match args {
@@ -870,7 +1054,7 @@ mod tests {
     fn same_response(outcome: &Outcome, recorded: &Value) -> Result<(), String> {
         let (status, content_type, body) = match outcome {
             Outcome::Response { status, content_type, body } => (*status, *content_type, body.clone()),
-            Outcome::Render { data, tail, offset, .. } => (200, "text/plain; charset=utf-8", server::render_fallback(data, *tail, *offset).into_bytes()),
+            Outcome::Render { data, tail, offset, .. } => (200, "text/plain; charset=utf-8", server::render_fallback(data, *tail as usize, *offset as usize).into_bytes()),
             Outcome::Summary { data, session_key, last_activity, .. } => {
                 let summary = term_summary::summarize(&server::render_fallback(data, 1, 0)).map_err(|_| "declined".to_string())?;
                 let fields = summary.json_fields().ok_or("declined")?;
@@ -923,19 +1107,24 @@ mod tests {
                         websocket: http["websocket"].as_bool().unwrap(),
                         body: if http["body"].is_null() { Vec::new() } else { bytes(&http["body"]) },
                         ip: text(&http["ip"]).into(),
+                        invalid_url: false,
                     };
                     let outcome = server.fetch(&world, &req);
                     let expected = &event["outcome"];
                     match &outcome {
                         Outcome::Unported(_) => Err("declined"),
-                        _ if expected.get("throws").is_some() => panic!("{at}: the TypeScript throws, the Rust answered {outcome:?}"),
+                        _ if expected.get("throws").is_some() => {
+                            panic!("{at}: the TypeScript throws, the Rust answered {outcome:?}")
+                        }
                         Outcome::Upgrade { client } => {
                             assert_eq!(expected["upgrade"].as_u64(), Some(*client as u64), "{at}");
                             let effects = take(&mut server, &mut world);
                             assert_eq!(&effects, &expected["fetchEffects"], "{at}");
                             match server.ws_open(&world, *client) {
                                 Err(_) => Err("declined"),
-                                Ok(()) if expected.get("openThrows").is_some() => panic!("{at}: open throws in the TypeScript"),
+                                Ok(()) if expected.get("openThrows").is_some() => {
+                                    panic!("{at}: open throws in the TypeScript")
+                                }
                                 Ok(()) => Ok(()),
                             }
                         }
@@ -954,7 +1143,9 @@ mod tests {
                     };
                     match server.ws_message(&world, client, &frame) {
                         Err(_) => Err("declined"),
-                        Ok(()) if event.get("throws").is_some() => panic!("{at}: the TypeScript throws"),
+                        Ok(()) if event.get("throws").is_some() => {
+                            panic!("{at}: the TypeScript throws")
+                        }
                         Ok(()) => Ok(()),
                     }
                 } else if let Some(client) = event.get("close") {
