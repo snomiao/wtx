@@ -271,6 +271,38 @@ describe("POST /sessions/:key", () => {
   });
 });
 
+describe("requests bun's own URL parsing cannot take", () => {
+  // Each used to be bun's error page (with the stack, outside production).
+  test("a key that is not valid percent-encoding answers 400", async () => {
+    const wtx = await startWtx();
+    for (const [method, path] of [["DELETE", "/sessions/%ZZ"], ["POST", "/sessions/%E0%A4%A"], ["GET", "/sessions/%E0%A4%A/git"]]) {
+      const res = await fetch(`http://127.0.0.1:${wtx.port}${path}`, { method });
+      expect(res.status).toBe(400);
+      expect(await res.text()).toBe(`invalid session key: ${path.split("/")[2]}`);
+    }
+    expect(await (await wtx.get("/sessions")).json()).toEqual([]);
+  });
+
+  test("a Host header that is no host answers 400", async () => {
+    const wtx = await startWtx();
+    const answer = await new Promise<string>((resolve, reject) => {
+      let text = "";
+      Bun.connect({
+        hostname: "127.0.0.1",
+        port: wtx.port,
+        socket: {
+          open: (socket) => void socket.write("GET /sessions HTTP/1.1\r\nHost: a b\r\nConnection: close\r\n\r\n"),
+          data: (_socket, data) => void (text += new TextDecoder().decode(data)),
+          close: () => resolve(text),
+          error: (_socket, error) => reject(error),
+        },
+      });
+    });
+    expect(answer).toStartWith("HTTP/1.1 400 Bad Request\r\n");
+    expect(answer).toEndWith("\r\n\r\ninvalid request URL");
+  });
+});
+
 describe("a session's first output", () => {
   // A program that writes and ends at once, many times over: bun-pty 0.4
   // lost what came before wtx listened (about 4 in 700 sessions), and 0.6

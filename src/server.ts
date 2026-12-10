@@ -479,6 +479,23 @@ function sessionSize(value: number, min: number): number | null {
   return Math.max(min, value);
 }
 
+/**
+ * A route's session key, percent-decoded; null where it is not valid
+ * percent-encoding (`%ZZ`, a lone `%E0%A4`), which decodeURIComponent throws
+ * on: answered with 400, not bun's error page.
+ */
+function decodeKey(raw: string): string | null {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return null;
+  }
+}
+
+function invalidKey(raw: string): Response {
+  return new Response(`invalid session key: ${raw}`, { status: 400 });
+}
+
 // --- Size negotiation across attached clients ---
 
 export interface TermSize {
@@ -565,7 +582,15 @@ export function startTerminalWS() {
     hostname: process.env.TERMINAL_WS_HOST ?? "127.0.0.1",
 
     async fetch(req, server) {
-      const url = new URL(req.url);
+      // bun gives a bare path for req.url where the Host header is no host
+      // (`Host: a b`, none in HTTP/1.0), which new URL throws on: answered
+      // with 400, not bun's error page.
+      let url: URL;
+      try {
+        url = new URL(req.url);
+      } catch {
+        return new Response("invalid request URL", { status: 400 });
+      }
 
       // Require access key for non-loopback connections
       if (ACCESS_KEY) {
@@ -666,7 +691,9 @@ export function startTerminalWS() {
       // Returns branch, staged/unstaged/untracked counts, and ahead/behind — same as fetchGitStatus().
       const gitMatch = url.pathname.match(/^\/sessions\/([^/]+)\/git$/);
       if (gitMatch && req.method === "GET") {
-        const session = sessions.get(decodeURIComponent(gitMatch[1]));
+        const key = decodeKey(gitMatch[1]);
+        if (key === null) return invalidKey(gitMatch[1]);
+        const session = sessions.get(key);
         if (!session) return new Response("session not found", { status: 404 });
         const cwd = session.cwd;
         // git runs what the session's repository configures (core.fsmonitor),
@@ -675,11 +702,18 @@ export function startTerminalWS() {
         const env = scrubSecrets(process.env);
         const git = (...args: string[]) =>
           Bun.spawn(["git", "-C", cwd, ...args], { env, stdout: "pipe", stderr: "pipe" });
-        const [branchProc, porcelainProc, abProc] = [
-          git("branch", "--show-current"),
-          git("status", "--porcelain"),
-          git("rev-list", "--left-right", "--count", "@{u}...HEAD"),
-        ];
+        let procs: ReturnType<typeof git>[];
+        try {
+          procs = [
+            git("branch", "--show-current"),
+            git("status", "--porcelain"),
+            git("rev-list", "--left-right", "--count", "@{u}...HEAD"),
+          ];
+        } catch {
+          // No git on PATH: Bun.spawn throws, which would be bun's error page.
+          return new Response("could not run git", { status: 500 });
+        }
+        const [branchProc, porcelainProc, abProc] = procs;
         const [branch, porcelain, ab] = (
           await Promise.all(
             [branchProc, porcelainProc, abProc].map((p) => new Response(p.stdout).text()),
@@ -717,7 +751,8 @@ export function startTerminalWS() {
       // Replaces any existing session with the same key.
       const sessionMatch = url.pathname.match(/^\/sessions\/([^/]+)$/);
       if (sessionMatch) {
-        const key = decodeURIComponent(sessionMatch[1]);
+        const key = decodeKey(sessionMatch[1]);
+        if (key === null) return invalidKey(sessionMatch[1]);
         if (req.method === "POST") {
           let body: { cmd?: string[]; cwd?: string; cols?: number; rows?: number } = {};
           try {
