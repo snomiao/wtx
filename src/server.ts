@@ -775,8 +775,11 @@ export function startTerminalWS() {
               ? body.cmd
               : [process.env.SHELL || "bash"];
           // bun-pty quotes each item as a string: anything else used to end
-          // in JavaScriptCore's TypeError, or in a session of `''`.
-          if (!cmd.every((item) => typeof item === "string")) {
+          // in JavaScriptCore's TypeError, or in a session of `''`. A NUL
+          // cuts bun-pty's command line short, and an empty program cannot
+          // be run: both used to start a session whose output was bun's
+          // crash report (the forked child aborts where exec fails).
+          if (!cmd.every((item) => typeof item === "string" && !item.includes("\0")) || cmd[0] === "") {
             return new Response(`invalid cmd: ${JSON.stringify(body.cmd)}`, { status: 400 });
           }
           // A number, or what Math.max made a number of before ("100", true).

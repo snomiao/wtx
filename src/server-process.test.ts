@@ -310,6 +310,8 @@ describe("requests bun's own URL parsing cannot take", () => {
       [{ cmd: ["/bin/sh", 1] }, 'invalid cmd: ["/bin/sh",1]'],
       [{ cmd: [[]] }, "invalid cmd: [[]]"],
       [{ cmd: [null] }, "invalid cmd: [null]"],
+      [{ cmd: [""] }, 'invalid cmd: [""]'],
+      [{ cmd: ["/bin/sh", "a\0b"] }, 'invalid cmd: ["/bin/sh","a\\u0000b"]'],
       [{ cwd: 1 }, "invalid cwd: 1"],
       [{ cwd: ["/tmp"] }, 'invalid cwd: ["/tmp"]'],
       [{ cwd: false }, "invalid cwd: false"],
