@@ -581,6 +581,15 @@ export function startTerminalWS() {
     port: PORT,
     hostname: process.env.TERMINAL_WS_HOST ?? "127.0.0.1",
 
+    // A handler that throws, where JavaScript cannot make a number or a
+    // string of a value in a request's JSON (an object with a `toString` of
+    // its own): a plain 500, not bun's error page with the stack.
+    error(err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error(`[term] request failed: ${msg}`);
+      return new Response(`internal error: ${msg}`, { status: 500 });
+    },
+
     async fetch(req, server) {
       // bun gives a bare path for req.url where the Host header is no host
       // (`Host: a b`, none in HTTP/1.0), which new URL throws on: answered

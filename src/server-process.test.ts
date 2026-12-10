@@ -301,6 +301,17 @@ describe("requests bun's own URL parsing cannot take", () => {
     expect(answer).toStartWith("HTTP/1.1 400 Bad Request\r\n");
     expect(answer).toEndWith("\r\n\r\ninvalid request URL");
   });
+
+  test("a body JavaScript cannot make a number of answers 500, not the error page", async () => {
+    const wtx = await startWtx();
+    const res = await fetch(`http://127.0.0.1:${wtx.port}/sessions/k`, {
+      method: "POST",
+      body: JSON.stringify({ cmd: ["/bin/sh"], cols: { toString: 1 } }),
+    });
+    expect(res.status).toBe(500);
+    expect(await res.text()).toBe("internal error: No default value");
+    expect(await (await wtx.get("/sessions")).json()).toEqual([]);
+  });
 });
 
 describe("a session's first output", () => {
