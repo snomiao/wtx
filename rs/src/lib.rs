@@ -13,6 +13,9 @@
 //!   number, JSON strings, trim, decodeURIComponent, URLSearchParams,
 //!   TextDecoder);
 //! - [`term_summary`]: src/term-summary.ts, what `/summary` says;
+//! - [`render`]: the screen @xterm/headless renders from a session's
+//!   output (`?strip=1`, `tail`, `offset`, `/summary`), proven against what
+//!   rs/parity/render.ts records from renderTerminalBuffer;
 //! - [`server`]: the pieces of src/server.ts (session keys, working
 //!   directories, sizes, the replay buffer, OSC 7, the PTY's environment,
 //!   `/status`, the fallback renderer);
@@ -22,12 +25,12 @@
 //!   parser and answers, req.url, the heads of responses, frames), proven
 //!   against what rs/parity/wire.ts records from bun over TCP.
 //!
-//! What is not here, and keeps the server in the JavaScript: rendering a
-//! screen as @xterm/headless does (`?strip=1`, `tail`, `offset`,
-//! `/summary`), bun's loading of .env files, and a PTY.
+//! What is not here, and keeps the server in the JavaScript: bun's loading
+//! of .env files, and a PTY.
 
 pub mod api;
 pub mod js;
+pub mod render;
 pub mod server;
 pub mod term_summary;
 pub mod wire;

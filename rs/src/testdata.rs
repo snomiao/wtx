@@ -21,6 +21,12 @@ pub fn scenarios() -> Value {
     serde_json::from_str(include_str!("testdata/scenarios.json")).unwrap()
 }
 
+/// What rs/parity/render.ts recorded from src/server.ts's renderTerminalBuffer
+/// (@xterm/headless).
+pub fn render() -> Value {
+    serde_json::from_str(include_str!("testdata/render.json")).unwrap()
+}
+
 /// What rs/parity/wire.ts recorded from Bun.serve itself.
 pub fn wire() -> Value {
     serde_json::from_str(include_str!("testdata/wire.json")).unwrap()
