@@ -11,7 +11,8 @@
 #
 #   1. rs/parity.json is what rs/parity.gen.mjs writes, and rs/src/testdata
 #      what rs/parity/record.ts records from this bun (the TypeScript's own
-#      functions, which the Rust modules are tested against);
+#      functions, which the Rust modules are tested against) and, on Linux,
+#      what rs/parity/wire.ts records from Bun.serve over TCP (rs/src/wire);
 #   2. the cases of rs/parity.json, split into lanes (rs/parity/lanes.mjs)
 #      that run side by side, each lane twice: wtx.mjs against the binary,
 #      both behind rs/parity/drive.mjs, which starts the server on
@@ -102,6 +103,10 @@ lanes=${PARITY_LANES:-3}
 
 node rs/parity.gen.mjs --check || exit 1
 bun rs/parity/record.ts --check || exit 1
+# Bun.serve over TCP, on the system where the binary is the server.
+case $platform in
+  linux*) bun rs/parity/wire.ts --check || exit 1 ;;
+esac
 
 # In $TMPDIR, which macOS's mktemp passes over without a template.
 logs=$(mktemp -d "${TMPDIR:-/tmp}/wtx-proof.XXXXXX") || exit 1

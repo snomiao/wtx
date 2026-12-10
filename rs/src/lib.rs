@@ -17,17 +17,20 @@
 //!   directories, sizes, the replay buffer, OSC 7, the PTY's environment,
 //!   `/status`, the fallback renderer);
 //! - [`api`]: the HTTP and WebSocket handlers over a table of sessions, with
-//!   the PTY, git, the clock and the clients as stand-ins.
+//!   the PTY, git, the clock and the clients as stand-ins;
+//! - [`wire`]: Bun.serve's HTTP and WebSocket as a client sees them (uWS's
+//!   parser and answers, req.url, the heads of responses, frames), proven
+//!   against what rs/parity/wire.ts records from bun over TCP.
 //!
 //! What is not here, and keeps the server in the JavaScript: rendering a
 //! screen as @xterm/headless does (`?strip=1`, `tail`, `offset`,
-//! `/summary`), Bun.serve's own HTTP and WebSocket handling and its error
-//! pages, bun's loading of .env files, and a PTY.
+//! `/summary`), bun's loading of .env files, and a PTY.
 
 pub mod api;
 pub mod js;
 pub mod server;
 pub mod term_summary;
+pub mod wire;
 
 #[cfg(test)]
 mod testdata;
