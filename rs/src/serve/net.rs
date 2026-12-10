@@ -320,7 +320,7 @@ pub(crate) async fn connection(shared: Shared, stream: TcpStream, peer: SocketAd
         // comes first.
         let answered = match later.as_mut() {
             Some(receiver) => tokio::select! {
-                answer = receiver => Some(answer.unwrap_or_else(|_| respond(Outcome::Unported("the work was lost".into())))),
+                answer = receiver => Some(answer.unwrap_or_else(|_| respond(Outcome::Unported("the work was lost")))),
                 read = read(&stream, &mut buf, None) => {
                     conn.set_date(&super::date_now());
                     events.extend(match read { Read::Data(n) => conn.feed(&buf[..n]), _ => conn.end() });

@@ -792,7 +792,7 @@ impl Conn {
         if !self.st.pending {
             return None;
         }
-        let Some(current) = self.st.current.as_ref() else { return None };
+        let current = self.st.current.as_ref()?;
         let is_head = current.is_head;
         let date = self.st.date.clone();
         match answer {

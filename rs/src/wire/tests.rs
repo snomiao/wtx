@@ -60,7 +60,7 @@ fn req_url_is_what_bun_builds() {
         let got = url::request_url(target, Some(host));
         let parsed = url::parse(&got);
         let got = serde_json::json!([got, parsed.as_ref().map(|u| u.pathname.clone()), parsed.as_ref().map(|u| u.search.clone())]);
-        if &got != &case[1] {
+        if got != case[1] {
             bad.push(format!("{:?}\n   bun {}\n   rs  {}", case[0], case[1], got));
         }
         let _ = seen;
@@ -189,10 +189,7 @@ impl Replay {
     }
 
     fn advance(&mut self, to: u64) {
-        loop {
-            let Some(i) = (0..self.timers.len()).filter(|&i| self.timers[i] <= to).min_by_key(|&i| self.timers[i]) else {
-                break;
-            };
+        while let Some(i) = (0..self.timers.len()).filter(|&i| self.timers[i] <= to).min_by_key(|&i| self.timers[i]) {
             self.now = self.timers.remove(i);
             let events = self.conn.answer(Answer::Response(Response::text(200, "slow")));
             self.http(events);
@@ -283,7 +280,7 @@ impl Replay {
             "/t/plain" => typed("text/plain; charset=utf-8", "line 1\nlin\u{e9} \u{2713} \u{1f600}".into()),
             "/t/octet" => {
                 let n: usize = param("n").map_or(3, |n| n.parse().unwrap());
-                typed("application/octet-stream", (0..n).map(|i| (i * 7 & 255) as u8).collect())
+                typed("application/octet-stream", (0..n).map(|i| ((i * 7) & 255) as u8).collect())
             }
             "/t/octet0" => typed("application/octet-stream", Vec::new()),
             "/t/rjson" => Answer::Response(Response::json(200, "{\"key\":\"caf\u{e9}\",\"n\":1,\"list\":[1,null,\"\u{2713}\"]}")),

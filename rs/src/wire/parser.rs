@@ -768,10 +768,7 @@ impl Parser {
                     self.chunk_extensions = 0;
                     if !minimal {
                         let mut rest = &data[at..];
-                        loop {
-                            let Some(chunk) = next_chunk(&mut rest, &mut self.remaining, &mut self.chunk_extensions) else {
-                                break;
-                            };
+                        while let Some(chunk) = next_chunk(&mut rest, &mut self.remaining, &mut self.chunk_extensions) {
                             if self.chunk_extensions > MAX_CHUNK_EXTENSION_SIZE {
                                 return Fence::Error(413);
                             }
@@ -827,10 +824,7 @@ impl Parser {
         }
         if is_parsing_chunked(self.remaining) {
             let mut rest = data;
-            loop {
-                let Some(chunk) = next_chunk(&mut rest, &mut self.remaining, &mut self.chunk_extensions) else {
-                    break;
-                };
+            while let Some(chunk) = next_chunk(&mut rest, &mut self.remaining, &mut self.chunk_extensions) {
                 if self.chunk_extensions > MAX_CHUNK_EXTENSION_SIZE {
                     return Body::Return(Outcome::Error(413));
                 }

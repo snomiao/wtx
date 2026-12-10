@@ -351,7 +351,7 @@ impl Socket {
             if b0 & 0x30 != 0 || (op > 2 && op < 8) || op > 10 || (op > 2 && (!fin || len7 > 125)) {
                 let failure = if b0 & 0x30 != 0 {
                     FAIL_INVALID_RSV23
-                } else if op < 8 || op > 10 {
+                } else if !(8..=10).contains(&op) {
                     FAIL_INVALID_OPCODE
                 } else if !fin {
                     FAIL_FRAGMENTED_CONTROL_FRAME
@@ -537,7 +537,7 @@ impl Socket {
             return;
         }
         let code = u16::from_be_bytes([payload[0], payload[1]]);
-        if code < 1000 || code > 4999 || (code > 1015 && code < 3000) || (1004..=1006).contains(&code) || code == 1015 {
+        if !(1000..=4999).contains(&code) || (code > 1015 && code < 3000) || (1004..=1006).contains(&code) || code == 1015 {
             self.fail(FAIL_INVALID_CLOSE_CODE);
             return;
         }
