@@ -363,15 +363,22 @@ pub fn plan(args: &[String]) -> Option<Plan> {
     Some(Plan { listener, port: bound, config, env, cwd, host })
 }
 
-/// bun raises its soft limit of open files to the hard one, and every
-/// program it starts inherits that.
+/// bun raises its soft limit of open files to the hard one, but to at most
+/// 2^20, and every program it starts inherits that (`adjust_ulimit` in
+/// bun 1.4.5's src/resolver/lib.rs, as the glibc and macOS builds have it).
+/// macOS's hard limit is usually RLIM_INFINITY: there 2^20 is asked for,
+/// which the system refuses where a process may not have that many, and
+/// the limit stays as it was, for bun as here.
 fn raise_open_files_limit() {
     // SAFETY: plain system calls on a local struct.
     unsafe {
         let mut limit = libc::rlimit { rlim_cur: 0, rlim_max: 0 };
-        if libc::getrlimit(libc::RLIMIT_NOFILE, &mut limit) == 0 && limit.rlim_cur < limit.rlim_max {
-            limit.rlim_cur = limit.rlim_max;
-            libc::setrlimit(libc::RLIMIT_NOFILE, &limit);
+        if libc::getrlimit(libc::RLIMIT_NOFILE, &mut limit) == 0 {
+            let target = limit.rlim_max.min(1 << 20);
+            if limit.rlim_cur < target {
+                limit.rlim_cur = target;
+                libc::setrlimit(libc::RLIMIT_NOFILE, &limit);
+            }
         }
     }
 }

@@ -454,6 +454,17 @@
    }
   },
   {
+   "name": "wire: /bun:info names bun's version and the system",
+   "args": [],
+   "env": {
+    "PARITY_STEPS": "[{\"raw\":\"GET /bun:info HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"GET /bun:info HTTP/1.1\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n\"}]"
+   },
+   "handback": {
+    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
+   }
+  },
+  {
    "name": "create: a session running a command, listed and read back",
    "args": [],
    "env": {
@@ -1783,6 +1794,20 @@
    "env": {
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"/bin/sh\",\"-c\",\"sleep 0.3; stty -onlcr; env | LC_ALL=C sort | grep -v -e '^_=' -e '^SHLVL=' -e '^PWD=' -e '^OLDPWD='; echo END; exec sleep 30\"]}},{\"wait\":\"k\",\"contains\":\"END\\n\"},{\"http\":\"GET /sessions/k/buffer\"}]",
     "PROMPT_COMMAND": null
+   },
+   "skip": {
+    "win32": "there is no /bin/sh for bun-pty to start on Windows"
+   },
+   "handback": {
+    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
+   }
+  },
+  {
+   "name": "env: a session has the server's limits of open files",
+   "args": [],
+   "env": {
+    "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"/bin/sh\",\"-c\",\"sleep 0.3; stty -onlcr; ulimit -Sn; ulimit -Hn; echo END; exec sleep 30\"]}},{\"wait\":\"k\",\"contains\":\"END\\n\"},{\"http\":\"GET /sessions/k/buffer\"}]"
    },
    "skip": {
     "win32": "there is no /bin/sh for bun-pty to start on Windows"

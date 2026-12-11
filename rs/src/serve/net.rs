@@ -206,8 +206,43 @@ fn off_thread(outcome: &Outcome) -> bool {
 }
 
 /// `/bun:info`'s body: bun's version (the one the parity cases are run
-/// with), the system and its release.
+/// with) and the system, as bun 1.4.5 names them (`BunInfo` in
+/// src/runtime/server/server_body.rs, `generate_platform::for_os` in
+/// src/analytics/lib.rs): `linux` with the kernel's release, or `wsl` where
+/// that release names Microsoft; `macos` with the product version
+/// (`kern.osproductversion`, empty where it takes 32 bytes or more); and
+/// the architecture as `x64` or `arm`. Worked out once, as bun does.
 fn bun_info() -> String {
+    static INFO: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    INFO.get_or_init(|| {
+        let (os, version) = platform();
+        let arch = match std::env::consts::ARCH {
+            "x86_64" => "x64",
+            "aarch64" => "arm",
+            other => other,
+        };
+        http::bun_info(super::BUN_VERSION, os, arch, &version)
+    })
+    .clone()
+}
+
+#[cfg(target_os = "macos")]
+fn platform() -> (&'static str, String) {
+    let mut name = [0u8; 32];
+    let mut len: libc::size_t = name.len() - 1;
+    // SAFETY: the buffer holds `len` bytes, and its last stays a NUL.
+    let rc = unsafe { libc::sysctlbyname(c"kern.osproductversion".as_ptr(), name.as_mut_ptr().cast(), &mut len, std::ptr::null_mut(), 0) };
+    let version = if rc == -1 {
+        String::new()
+    } else {
+        let end = name.iter().position(|b| *b == 0).unwrap_or(name.len());
+        String::from_utf8_lossy(&name[..end]).into_owned()
+    };
+    ("macos", version)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn platform() -> (&'static str, String) {
     // SAFETY: uname fills the struct given.
     let release = unsafe {
         let mut name: libc::utsname = std::mem::zeroed();
@@ -217,12 +252,7 @@ fn bun_info() -> String {
             String::new()
         }
     };
-    let arch = match std::env::consts::ARCH {
-        "x86_64" => "x64",
-        "aarch64" => "arm64",
-        other => other,
-    };
-    http::bun_info(super::BUN_VERSION, std::env::consts::OS, arch, &release)
+    (if release.contains("microsoft") { "wsl" } else { "linux" }, release)
 }
 
 /// One connection, from accept to its end.

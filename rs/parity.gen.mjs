@@ -348,6 +348,10 @@ add("wire: a close reason longer than a close frame holds is cut", [
   { ws: `?cwd=relative-${"é".repeat(70)}`, name: "b" },
   { recv: "b", until: "close" },
 ]);
+// bun's development mode answers /bun:info itself with its version and the
+// system it runs on, in its own names (on arm64 the architecture is "arm",
+// on macOS the system's product version, not the kernel's).
+add("wire: /bun:info names bun's version and the system", [raw("GET /bun:info HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"), raw("GET /bun:info HTTP/1.1\r\n" + H)]);
 
 // ═══════════════════════════ POST /sessions/:key ═══════════════════════════
 
@@ -832,6 +836,10 @@ envCase("only the allowed variables of the server reach a session, wtx's own on 
 });
 envCase("what bun loads from .env does not reach a session, but for names on the allow-list", { files: { ".env": "PARITY_SECRET=from-env-file\nLC_FROM_FILE=passes\n" } });
 envCase("PROMPT_COMMAND without one of the server's", { env: { PROMPT_COMMAND: null } });
+// bun raises its own soft limit of open files when it starts (to the hard
+// one, at most 2^20; on macOS, whose hard limit is usually unlimited, the
+// system may refuse that), and a session's program inherits the limits.
+add("env: a session has the server's limits of open files", [{ http: "POST /sessions/k", body: { cmd: ["/bin/sh", "-c", "sleep 0.3; stty -onlcr; ulimit -Sn; ulimit -Hn; echo END; exec sleep 30"] } }, wait("k", "END\n"), { http: "GET /sessions/k/buffer" }], { skip: NO_BIN_SH });
 
 // ═══════════════════════════ an independent verifier's cases (v-) ═══════════════════════════
 
