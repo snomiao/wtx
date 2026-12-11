@@ -10,8 +10,8 @@
 //! handler of rs/src/api.rs runs there, between reads of the sockets and of
 //! the PTYs, so that what JavaScript does in one go is done in one go here.
 //!
-//! What it hands back (see [`plan`]): other systems than Linux on x64 (the
-//! one the parity job runs on); `--help`,
+//! What it hands back (see [`plan`]): other platforms than Linux on x64
+//! and macOS on arm64 (those a parity job runs on); `--help`,
 //! `--version` and their short forms; arguments or variables that are not
 //! UTF-8, a name given twice; the variables bun or JavaScriptCore read for
 //! themselves (`BUN_*` but BUN_INSTALL, `NODE_*`, `JSC_*`, `MIMALLOC_*`,
@@ -292,8 +292,9 @@ mod serde_json_lite {
 /// Everything decided before the server prints or listens: None hands the
 /// invocation back to wtx.mjs.
 pub fn plan(args: &[String]) -> Option<Plan> {
-    // Where the parity job proves it: Linux on x64.
-    if !cfg!(all(target_os = "linux", target_arch = "x86_64")) {
+    // Where a parity job proves it (the workflow's parity-platforms): Linux
+    // on x64 and macOS on arm64.
+    if !cfg!(any(all(target_os = "linux", target_arch = "x86_64"), all(target_os = "macos", target_arch = "aarch64"))) {
         return None;
     }
     // src/cli-info.ts answers these without starting the server.

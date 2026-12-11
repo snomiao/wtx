@@ -20,13 +20,14 @@
 //
 // Who answers. The server is one process, and it cannot hand a request back
 // once it is listening: so the binary is the server only where it answers
-// every request as wtx.mjs and Bun.serve do (rs/src/serve, on Linux x64: NATIVE
-// below), and there only for an invocation whose start-up it can follow
-// exactly. Everything else it hands to wtx.mjs before it prints or listens:
+// every request as wtx.mjs and Bun.serve do (rs/src/serve, on Linux x64 and
+// macOS arm64: NATIVE below), and there only for an invocation whose start-up
+// it can follow exactly. Everything else it hands to wtx.mjs before it prints
+// or listens:
 // --help and --version, bun's own variables, .env files and bunfig.toml,
 // FORCE_COLOR and NO_COLOR, a port or host Bun.serve refuses or reads in its
 // own way, a port it cannot bind; each such case says why (whyBack). On
-// macOS and Windows every case is handed back. The --handback check proves
+// Windows every case is handed back. The --handback check proves
 // that each case goes where it says; the plain run proves that what users see
 // is the same either way. The parts are also tested as Rust modules against
 // outputs recorded from the TypeScript and from bun (rs/src/testdata:
@@ -54,12 +55,13 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const OUT = path.join(HERE, "parity.json");
 const flags = new Set(process.argv.slice(2));
 
-// The systems where the binary is the server (rs/src/serve; on Linux, x64
-// only, the parity job's: on arm64 it hands back as on macOS): there a case is
-// answered by it unless plan() in rs/src/serve/mod.rs hands it back, for the
-// reason whyBack finds in the case (or `o.back`, where the case's setup
-// decides); everywhere else every case is handed back.
-const NATIVE = new Set(["linux"]);
+// The systems where the binary is the server (rs/src/serve; on the
+// architectures a parity job runs on: Linux on x64, macOS on arm64; on the
+// others it hands back as on Windows): there a case is answered by it unless
+// plan() in rs/src/serve/mod.rs hands it back, for the reason whyBack finds
+// in the case (or `o.back`, where the case's setup decides); everywhere else
+// every case is handed back.
+const NATIVE = new Set(["linux", "darwin"]);
 const BACK = "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)";
 const cases = [];
 

@@ -11,9 +11,10 @@
 #
 #   1. rs/parity.json is what rs/parity.gen.mjs writes, and rs/src/testdata
 #      what rs/parity/record.ts records from this bun (the TypeScript's own
-#      functions, which the Rust modules are tested against) and, on Linux,
-#      what rs/parity/wire.ts records from Bun.serve over TCP (rs/src/wire)
-#      and rs/parity/render.ts from renderTerminalBuffer (rs/src/render);
+#      functions, which the Rust modules are tested against) and, on Linux
+#      and macOS, what rs/parity/wire.ts records from Bun.serve over TCP
+#      (rs/src/wire) and rs/parity/render.ts from renderTerminalBuffer
+#      (rs/src/render);
 #   2. the cases of rs/parity.json, split into lanes (rs/parity/lanes.mjs)
 #      that run side by side, each lane twice: wtx.mjs against the binary,
 #      both behind rs/parity/drive.mjs, which starts the server on
@@ -21,9 +22,9 @@
 #      it and prints all it saw (the binary hands back to the package here,
 #      WTX_PACKAGE_ROOT); then the binary alone against the runner's
 #      stand-in package, which fails unless exactly the cases marked
-#      "handback" for this system reach the JavaScript: on Linux, where the
-#      binary is the server, those its start-up hands back (each says why),
-#      and on macOS and Windows all of them. PARITY_LANES lanes (3 by
+#      "handback" for this system reach the JavaScript: on Linux and macOS,
+#      where the binary is the server, those its start-up hands back (each
+#      says why), and on Windows all of them. PARITY_LANES lanes (3 by
 #      default: each case keeps a server, its sessions and bun busy, and
 #      Windows could not start new processes with 8);
 #   3. cargo test in rs/: the modules against what the TypeScript answered
@@ -105,9 +106,9 @@ lanes=${PARITY_LANES:-3}
 
 node rs/parity.gen.mjs --check || exit 1
 bun rs/parity/record.ts --check || exit 1
-# Bun.serve over TCP, on the system where the binary is the server.
+# Bun.serve over TCP, on the systems where the binary is the server.
 case $platform in
-  linux*)
+  linux* | darwin*)
     bun rs/parity/wire.ts --check || exit 1
     bun rs/parity/render.ts --check || exit 1
     ;;

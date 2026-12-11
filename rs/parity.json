@@ -10,7 +10,6 @@
     "PARITY_STEPS": "[{\"http\":\"GET /sessions\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -24,7 +23,7 @@
    },
    "handback": {
     "linux": "src/cli-info.ts answers --help and --version",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "src/cli-info.ts answers --help and --version",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -38,7 +37,7 @@
    },
    "handback": {
     "linux": "src/cli-info.ts answers --help and --version",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "src/cli-info.ts answers --help and --version",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -55,7 +54,6 @@
     "PARITY_STEPS": "[{\"http\":\"GET /sessions\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -68,7 +66,7 @@
    },
    "handback": {
     "linux": "WTX_NO_NATIVE is set: the binary hands every invocation to wtx.mjs",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "WTX_NO_NATIVE is set: the binary hands every invocation to wtx.mjs",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -81,7 +79,7 @@
    },
    "handback": {
     "linux": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -94,7 +92,7 @@
    },
    "handback": {
     "linux": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -107,7 +105,7 @@
    },
    "handback": {
     "linux": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -120,7 +118,7 @@
    },
    "handback": {
     "linux": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -132,7 +130,6 @@
     "TERMINAL_WS_PORT": "{PORT}abc"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -144,7 +141,6 @@
     "TERMINAL_WS_PORT": " \t+{PORT}"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -156,7 +152,6 @@
     "TERMINAL_WS_PORT": "{PORT}.9"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -168,7 +163,7 @@
    },
    "handback": {
     "linux": "Bun.serve fails to listen in its own words (EADDRINUSE, EADDRNOTAVAIL): the binary hands back when it cannot bind",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "Bun.serve fails to listen in its own words (EADDRINUSE, EADDRNOTAVAIL): the binary hands back when it cannot bind",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -181,7 +176,7 @@
    },
    "handback": {
     "linux": "Bun.serve fails to listen in its own words (EADDRINUSE, EADDRNOTAVAIL): the binary hands back when it cannot bind",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "Bun.serve fails to listen in its own words (EADDRINUSE, EADDRNOTAVAIL): the binary hands back when it cannot bind",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -195,7 +190,7 @@
    },
    "handback": {
     "linux": "a host that is not an IPv4 address in its usual form is resolved by bun",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "a host that is not an IPv4 address in its usual form is resolved by bun",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -208,7 +203,6 @@
     "TERMINAL_ACCESS_KEY": "{SECRET}"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -221,7 +215,7 @@
    },
    "handback": {
     "linux": "a host that is not an IPv4 address in its usual form is resolved by bun",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "a host that is not an IPv4 address in its usual form is resolved by bun",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -235,7 +229,6 @@
     "cd \"$TMPDIR/koho-term-zshrc\" && for f in .zshenv .zprofile .zshrc; do echo \"== $f\"; cat \"$f\"; done; ls -A"
    ],
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -252,7 +245,6 @@
     "cd \"$TMPDIR/koho-term-zshrc\" && for f in .zshenv .zprofile .zshrc; do echo \"== $f\"; cat \"$f\"; done; ls -A"
    ],
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -271,7 +263,7 @@
    },
    "handback": {
     "linux": "bun's error for a temp directory it cannot write the zsh files to: the binary hands back when it cannot",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "bun's error for a temp directory it cannot write the zsh files to: the binary hands back when it cannot",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -282,7 +274,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions\"},{\"http\":\"DELETE /sessions\"},{\"http\":\"PUT /sessions\"},{\"http\":\"GET /sessions?x=1\"},{\"http\":\"HEAD /sessions\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -293,7 +284,6 @@
     "PARITY_STEPS": "[{\"http\":\"GET /\"},{\"http\":\"GET /nothing\"},{\"http\":\"GET /sessions/\"},{\"http\":\"GET //sessions\"},{\"http\":\"GET /sessions/k\"},{\"http\":\"PUT /sessions/k\"},{\"http\":\"PATCH /sessions/k\"},{\"http\":\"GET /sessions/k/input\"},{\"http\":\"POST /sessions/k/git\"},{\"http\":\"GET /sessions/k/other\"},{\"http\":\"GET /sessions%2Fk/buffer\"},{\"http\":\"GET /status/a\"},{\"http\":\"GET /status/a/b/c\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -304,7 +294,6 @@
     "PARITY_STEPS": "[{\"http\":\"GET /x/../sessions\"},{\"http\":\"GET /./sessions\"},{\"http\":\"GET /sessions/k/../../sessions\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -315,7 +304,6 @@
     "PARITY_STEPS": "[{\"http\":\"GET /sessions/nope/buffer\"},{\"http\":\"GET /sessions/nope/git\"},{\"http\":\"POST /sessions/nope/input\",\"body\":\"x\"},{\"http\":\"DELETE /sessions/nope\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -326,7 +314,6 @@
     "PARITY_STEPS": "[{\"http\":\"DELETE /sessions/%ZZ\"},{\"http\":\"GET /sessions/%E0%A4%A/git\"},{\"http\":\"POST /sessions/%E0%A4%A\",\"body\":{\"cmd\":[\"x\"]}},{\"http\":\"PUT /sessions/%\"},{\"http\":\"GET /sessions\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -337,7 +324,6 @@
     "PARITY_STEPS": "[{\"http\":\"GET /summary\"},{\"http\":\"GET /summary?cwd=\"},{\"http\":\"GET /summary?cwd=<CWD>\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -348,7 +334,6 @@
     "PARITY_STEPS": "[{\"http\":\"GET /status/owner/repo\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -361,7 +346,7 @@
    },
    "handback": {
     "linux": "bun reads variables of its own (BUN_OPTIONS, NODE_ENV): wtx.mjs runs under them",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "bun reads variables of its own (BUN_OPTIONS, NODE_ENV): wtx.mjs runs under them",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -372,7 +357,6 @@
     "PARITY_STEPS": "[{\"raw\":\"GET /sessions HTTP/1.1\\r\\n\\r\\n\"},{\"raw\":\"GET /sessions HTTP/2.0\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"GET /sessions/a b/buffer HTTP/1.1\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"GET /sessions HTTP/1.1\\nHost: x\\n\\n\"},{\"raw\":\"get /sessions HTTP/1.1\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"FOO /sessions HTTP/1.1\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"GET sessions HTTP/1.1\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"GET * HTTP/1.1\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"OPTIONS * HTTP/1.1\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"GET \\\\sessions HTTP/1.1\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"POST /sessions/k/input HTTP/1.1\\r\\nContent-Length: abc\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"POST /sessions/k/input HTTP/1.1\\r\\nContent-Length: 3\\r\\nContent-Length: 4\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\nabcd\"},{\"raw\":\"GET /sessions HTTP/1.1\\r\\nX-Big: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"GET /sessions HTTP/1.1\\r\\nBad Name: x\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"GET /sessions HTTP/1.1\\r\\n folded: x\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"GET /sessions HTTP/1.1\\r\\nHost: 127.0.0.1\\r\\nTransfer-Encoding: gzip\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"GET /sessions HTTP/1.1\\r\\nHost: 127.0.0.1\\r\\n\",\"end\":true},{\"http\":\"GET /sessions\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -383,7 +367,6 @@
     "PARITY_STEPS": "[{\"raw\":\"GET /sessions HTTP/1.0\\r\\n\\r\\n\"},{\"raw\":\"GET /sessions HTTP/1.0\\r\\nHost: x\\r\\n\\r\\n\"},{\"raw\":\"GET /sessions HTTP/1.1\\r\\nHost: a b\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"GET /sessions HTTP/1.1\\r\\nHost: \\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"GET /sessions HTTP/1.1\\r\\nHost: a/b\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"GET /sessions HTTP/1.1\\r\\nHost: X.TEST:80\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"GET /sessions HTTP/1.1\\r\\nHost: [::1]:5\\r\\nConnection: close\\r\\n\\r\\n\"},{\"rawHex\":\"474554202f73657373696f6e7320485454502f312e310d0a486f73743a20e92e746573740d0a436f6e6e656374696f6e3a20636c6f73650d0a0d0a\"},{\"raw\":\"GET /sessions HTTP/1.1\\r\\nHost: a\\r\\nHost: b\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"GET /sessions#frag HTTP/1.1\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"GET /%73essions HTTP/1.1\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"GET /sessions\\\\ HTTP/1.1\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"GET //x/sessions HTTP/1.1\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"GET http://elsewhere.test:99/sessions?x=1 HTTP/1.1\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"GET https://elsewhere.test/sessions HTTP/1.1\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"CONNECT a:1 HTTP/1.1\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"PATCH /sessions HTTP/1.1\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"PROPFIND /sessions HTTP/1.1\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n\"},{\"rawHex\":\"474554202f73e97373696f6e7320485454502f312e310d0a486f73743a203132372e302e302e310d0a436f6e6e656374696f6e3a20636c6f73650d0a0d0a\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -394,7 +377,6 @@
     "PARITY_STEPS": "[{\"raw\":\"GET /sessions HTTP/1.1\\r\\nHost: x\\r\\n\\r\\n\"},{\"raw\":\"GET /sessions HTTP/1.1\\r\\nHost: x\\r\\n\\r\\nGET /nothing HTTP/1.1\\r\\nHost: x\\r\\n\\r\\nDELETE /sessions/k HTTP/1.1\\r\\nHost: x\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"GET /sessions HTTP/1.1\\r\\nHost: x\\r\\nConnection: keep-alive\\r\\n\\r\\n\"},{\"raw\":\"GET /sessions HTTP/1.0\\r\\nHost: x\\r\\nConnection: keep-alive\\r\\n\\r\\n\"},{\"raw\":\"HEAD /sessions HTTP/1.0\\r\\nHost: x\\r\\n\\r\\n\"},{\"raw\":\"GET /sessions HTTP/1.1\\r\\nHost: x\\r\\nContent-Length: 5\\r\\n\\r\\nhelloGET /sessions HTTP/1.1\\r\\nHost: x\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"POST /sessions/k/input HTTP/1.1\\r\\nHost: x\\r\\nTransfer-Encoding: chunked\\r\\nConnection: close\\r\\n\\r\\n3\\r\\nabc\\r\\n0\\r\\n\\r\\n\"},{\"raw\":\"POST /sessions/k/input HTTP/1.1\\r\\nHost: x\\r\\nContent-Length: 3\\r\\nExpect: 100-continue\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"POST /sessions/k/input HTTP/1.1\\r\\nHost: x\\r\\nContent-Length: 10\\r\\nConnection: close\\r\\n\\r\\nshort\",\"end\":true}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -405,7 +387,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"x\\\"); setTimeout(() => {}, 30000)\"]}},{\"wait\":\"k\",\"contains\":\"x\"},{\"http\":\"GET /sessions\"},{\"http\":\"GET /sessions/k/buffer\"},{\"http\":\"GET /sessions/k/buffer?strip=1\"},{\"http\":\"GET /sessions/nope/buffer\"},{\"http\":\"GET /summary?cwd=<CWD>\"},{\"http\":\"GET /summary?cwd=/nowhere\"},{\"http\":\"GET /nothing\"},{\"http\":\"HEAD /sessions\"},{\"http\":\"HEAD /sessions/k/buffer\"},{\"http\":\"HEAD /sessions/k/buffer?strip=1\"},{\"http\":\"HEAD /sessions/nope/buffer\"},{\"http\":\"HEAD /summary?cwd=<CWD>\"},{\"http\":\"HEAD /summary?cwd=/nowhere\"},{\"http\":\"HEAD /nothing\"},{\"http\":\"OPTIONS /sessions\"},{\"http\":\"OPTIONS /sessions/k/buffer\"},{\"http\":\"OPTIONS /sessions/k/buffer?strip=1\"},{\"http\":\"OPTIONS /sessions/nope/buffer\"},{\"http\":\"OPTIONS /summary?cwd=<CWD>\"},{\"http\":\"OPTIONS /summary?cwd=/nowhere\"},{\"http\":\"OPTIONS /nothing\"},{\"http\":\"DELETE /sessions\"},{\"http\":\"DELETE /sessions/k/buffer\"},{\"http\":\"DELETE /sessions/k/buffer?strip=1\"},{\"http\":\"DELETE /sessions/nope/buffer\"},{\"http\":\"DELETE /summary?cwd=<CWD>\"},{\"http\":\"DELETE /summary?cwd=/nowhere\"},{\"http\":\"DELETE /nothing\"},{\"http\":\"GET /sessions/empty/buffer\"},{\"http\":\"POST /sessions/empty\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"]}},{\"http\":\"GET /sessions/empty/buffer\"},{\"http\":\"HEAD /sessions/empty/buffer\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -416,7 +397,6 @@
     "PARITY_STEPS": "[{\"raw\":\"GET /?session=nope HTTP/1.1\\r\\nHost: x\\r\\nUpgrade: websocket\\r\\nConnection: Upgrade\\r\\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\\r\\nSec-WebSocket-Version: 13\\r\\n\\r\\n\"},{\"raw\":\"GET /?session=nope HTTP/1.1\\r\\nHost: x\\r\\nUpgrade: WebSocket\\r\\nConnection: keep-alive, Upgrade\\r\\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\\r\\nSec-WebSocket-Version: 13\\r\\n\\r\\n\"},{\"raw\":\"GET /?session=nope HTTP/1.1\\r\\nHost: x\\r\\nUpgrade: websocket\\r\\nConnection: Upgrade\\r\\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\\r\\nSec-WebSocket-Version: 8\\r\\n\\r\\n\"},{\"raw\":\"GET /?session=nope HTTP/1.1\\r\\nHost: x\\r\\nUpgrade: websocket\\r\\nConnection: Upgrade\\r\\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\\r\\n\\r\\n\"},{\"raw\":\"GET /?session=nope HTTP/1.1\\r\\nHost: x\\r\\nUpgrade: websocket\\r\\nConnection: Upgrade\\r\\nSec-WebSocket-Key: short\\r\\nSec-WebSocket-Version: 13\\r\\n\\r\\n\"},{\"raw\":\"GET /?session=nope HTTP/1.1\\r\\nHost: x\\r\\nUpgrade: websocket\\r\\nConnection: Upgrade\\r\\nSec-WebSocket-Version: 13\\r\\n\\r\\n\"},{\"raw\":\"GET /?session=nope HTTP/1.1\\r\\nHost: x\\r\\nUpgrade: websocket\\r\\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\\r\\nSec-WebSocket-Version: 13\\r\\n\\r\\n\"},{\"raw\":\"GET /?session=nope HTTP/1.1\\r\\nHost: x\\r\\nUpgrade: websocket\\r\\nConnection: Upgrade\\r\\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\\r\\nSec-WebSocket-Version: 13\\r\\nSec-WebSocket-Extensions: permessage-deflate; client_max_window_bits\\r\\nSec-WebSocket-Protocol: a, b\\r\\n\\r\\n\"},{\"raw\":\"POST /?session=nope HTTP/1.1\\r\\nHost: x\\r\\nUpgrade: websocket\\r\\nConnection: Upgrade\\r\\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\\r\\nSec-WebSocket-Version: 13\\r\\n\\r\\n\"},{\"raw\":\"GET /?session=nope HTTP/1.0\\r\\nHost: x\\r\\nUpgrade: websocket\\r\\nConnection: Upgrade\\r\\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\\r\\nSec-WebSocket-Version: 13\\r\\n\\r\\n\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -427,7 +407,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdin.on('data', (d) => process.stdout.write('got ' + Buffer.from(d).toString('hex') + '\\\\n')); process.stdout.write('ready\\\\n'); setTimeout(() => {}, 30000)\"]}},{\"wait\":\"k\",\"contains\":\"ready\\r\\n\"},{\"ws\":\"?session=k\",\"name\":\"a\"},{\"recv\":\"a\",\"until\":{\"type\":\"replay-end\"}},{\"recv\":\"a\",\"until\":{\"quiet\":200}},{\"send\":\"a\",\"frame\":{\"opcode\":9,\"payload\":\"hi\"}},{\"send\":\"a\",\"frame\":{\"opcode\":1,\"payload\":\"ab\",\"fin\":false}},{\"send\":\"a\",\"frame\":{\"opcode\":9,\"payload\":\"mid\"}},{\"send\":\"a\",\"frame\":{\"opcode\":0,\"payload\":\"c\\r\"}},{\"recv\":\"a\",\"until\":{\"text\":\"0a\\r\\n\"}},{\"send\":\"a\",\"frame\":{\"opcode\":10,\"payload\":\"unasked\"}},{\"send\":\"a\",\"frame\":{\"opcode\":8,\"payload\":\"close\",\"code\":4000}},{\"recv\":\"a\",\"until\":\"close\"},{\"until\":\"log\",\"contains\":\"disconnected\"},{\"http\":\"GET /sessions\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -438,7 +417,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"]}},{\"ws\":\"?session=k\",\"name\":\"a\"},{\"recv\":\"a\",\"until\":{\"type\":\"replay-end\"}},{\"recv\":\"a\",\"until\":{\"quiet\":200}},{\"send\":\"a\",\"hex\":\"ff\",\"rawFrame\":true},{\"send\":\"a\",\"frame\":{\"opcode\":1,\"payload\":\"x\",\"rsv\":4}},{\"recv\":\"a\",\"until\":\"close\"},{\"ws\":\"?session=k\",\"name\":\"b\"},{\"recv\":\"b\",\"until\":{\"type\":\"replay-end\"}},{\"recv\":\"b\",\"until\":{\"quiet\":200}},{\"send\":\"b\",\"frame\":{\"opcode\":1,\"hex\":\"c328\"}},{\"recv\":\"b\",\"until\":\"close\"},{\"ws\":\"?session=k\",\"name\":\"c\"},{\"recv\":\"c\",\"until\":{\"type\":\"replay-end\"}},{\"recv\":\"c\",\"until\":{\"quiet\":200}},{\"send\":\"c\",\"frame\":{\"opcode\":3,\"payload\":\"x\"}},{\"recv\":\"c\",\"until\":\"close\"},{\"ws\":\"?session=k\",\"name\":\"d\"},{\"recv\":\"d\",\"until\":{\"type\":\"replay-end\"}},{\"recv\":\"d\",\"until\":{\"quiet\":200}},{\"send\":\"d\",\"frame\":{\"opcode\":1,\"payload\":\"x\",\"unmasked\":true}},{\"recv\":\"d\",\"until\":\"close\"},{\"ws\":\"?session=k\",\"name\":\"e\"},{\"recv\":\"e\",\"until\":{\"type\":\"replay-end\"}},{\"recv\":\"e\",\"until\":{\"quiet\":200}},{\"send\":\"e\",\"frame\":{\"opcode\":8,\"payload\":\"\",\"code\":999}},{\"recv\":\"e\",\"until\":\"close\"},{\"until\":\"log\",\"contains\":\"(0 remaining)\"},{\"http\":\"GET /sessions\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -449,7 +427,6 @@
     "PARITY_STEPS": "[{\"ws\":\"?cwd=relative-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"},{\"recv\":\"a\",\"until\":\"close\"},{\"ws\":\"?cwd=relative-éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé\",\"name\":\"b\"},{\"recv\":\"b\",\"until\":\"close\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -460,7 +437,6 @@
     "PARITY_STEPS": "[{\"raw\":\"GET /bun:info HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n\"},{\"raw\":\"GET /bun:info HTTP/1.1\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -471,7 +447,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/one\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"hello\\\\n\\\"); setTimeout(() => {}, 30000)\"]}},{\"wait\":\"one\",\"contains\":\"hello\"},{\"http\":\"GET /sessions/one/buffer\"},{\"http\":\"GET /sessions\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -482,7 +457,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/a%20b\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"x\\\\n\\\"); setTimeout(() => {}, 30000)\"]}},{\"until\":\"log\",\"contains\":\"created session a b\"},{\"http\":\"GET /sessions/a%2520b/buffer\"},{\"http\":\"GET /sessions/a b/buffer\"},{\"http\":\"DELETE /sessions/a%2520b\"},{\"http\":\"GET /sessions/a%20b/buffer\"},{\"http\":\"DELETE /sessions/a%20b\"},{\"http\":\"GET /sessions\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -493,7 +467,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/%C3%A9t%C3%A9\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"]}},{\"http\":\"GET /sessions\"},{\"http\":\"DELETE /sessions/%C3%A9t%C3%A9\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -504,7 +477,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"first\\\\n\\\"); setTimeout(() => {}, 30000)\"]}},{\"wait\":\"k\",\"contains\":\"first\"},{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"second\\\\n\\\"); setTimeout(() => {}, 30000)\"]}},{\"wait\":\"k\",\"contains\":\"second\"},{\"http\":\"GET /sessions/k/buffer\"},{\"http\":\"GET /sessions\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -522,7 +494,6 @@
     "win32": "$SHELL is a #! script, which Windows does not start"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -540,7 +511,6 @@
     "win32": "$SHELL is a #! script, which Windows does not start"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -558,7 +528,6 @@
     "win32": "$SHELL is a #! script, which Windows does not start"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -573,7 +542,6 @@
     "win32": "there is no bash on PATH for bun-pty on Windows"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -591,7 +559,6 @@
     "win32": "$SHELL is a #! script, which Windows does not start"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -602,7 +569,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<ROOT>/no-such-program\"]}},{\"http\":\"GET /sessions\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -613,7 +579,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"cols\":3,\"rows\":1}},{\"http\":\"GET /sessions\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -624,7 +589,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(process.stdout.columns + 'x' + process.stdout.rows + '\\\\n'); setTimeout(() => {}, 30000)\"],\"cols\":132,\"rows\":43}},{\"wait\":\"k\",\"contains\":\"\\r\\n\"},{\"http\":\"GET /sessions/k/buffer\"},{\"http\":\"GET /sessions\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -635,7 +599,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"cols\":\"100\",\"rows\":\"30\"}},{\"http\":\"GET /sessions\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -646,7 +609,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(process.stdout.columns + 'x' + process.stdout.rows + '\\\\n'); setTimeout(() => {}, 30000)\"],\"cols\":100.7,\"rows\":30.2}},{\"wait\":\"k\",\"contains\":\"\\r\\n\"},{\"http\":\"GET /sessions/k/buffer\"},{\"http\":\"GET /sessions\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -657,7 +619,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"cols\":\"abc\"}},{\"http\":\"GET /sessions\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -668,7 +629,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"rows\":65536}},{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"rows\":{\"n\":1}}},{\"http\":\"GET /sessions\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -682,7 +642,6 @@
     "ls -R made"
    ],
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -696,7 +655,6 @@
     "ls"
    ],
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -711,7 +669,6 @@
     "ls \"<ROOT>/dflt\" > /dev/null && echo made"
    ],
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -722,7 +679,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"cwd\":\"<CWD>/..\"}},{\"http\":\"GET /sessions\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -733,7 +689,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"cwd\":\"relative/dir\"}},{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"cwd\":\"<CWD>/../x\"}},{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"cwd\":\"\"}},{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"cwd\":0}},{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"cwd\":\"C:relative\"}},{\"http\":\"GET /sessions\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -744,7 +699,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/a\",\"body\":{\"cmd\":[1,\"x\"]}},{\"http\":\"POST /sessions/b\",\"body\":{\"cmd\":[null]}},{\"http\":\"POST /sessions/c\",\"body\":{\"cmd\":[{\"n\":1},[\"y\"],null,true]}},{\"http\":\"POST /sessions/d\",\"body\":{\"cmd\":[\"/bin/sh\",2]}},{\"http\":\"POST /sessions/e\",\"body\":{\"cmd\":[[\"/bin/sh\",\"-c\"],\"exit\"]}},{\"http\":\"POST /sessions/f\",\"body\":{\"cmd\":[[]]}},{\"http\":\"POST /sessions/g\",\"body\":{\"cmd\":[{\"length\":0}]}},{\"http\":\"POST /sessions/h\",\"body\":\"{\\\"cmd\\\":[{\\\"toString\\\":1}],\\\"cols\\\":\\\"x\\\"}\"},{\"http\":\"POST /sessions/i\",\"body\":{\"cmd\":\"/bin/sh\"}},{\"http\":\"GET /sessions\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -755,7 +709,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/a\",\"body\":\"{\\\"cols\\\":{\\\"toString\\\":1}}\"},{\"http\":\"POST /sessions/b\",\"body\":\"{\\\"cols\\\":\\\"x\\\",\\\"rows\\\":[{\\\"toString\\\":1}]}\"},{\"http\":\"POST /sessions/c\",\"body\":\"{\\\"cols\\\":{\\\"valueOf\\\":1},\\\"rows\\\":5}\"},{\"http\":\"POST /sessions/d\",\"body\":\"{\\\"cols\\\":[[[7]]],\\\"rows\\\":[null]}\"},{\"http\":\"GET /sessions\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -772,7 +725,6 @@
     "ls"
    ],
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -783,7 +735,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/s0\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"cols\":\"0x10\",\"rows\":5}},{\"http\":\"POST /sessions/s1\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"cols\":\" 12 \",\"rows\":\"\\t7\\n\"}},{\"http\":\"POST /sessions/s2\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"cols\":\"1e3\",\"rows\":\"4.5e1\"}},{\"http\":\"POST /sessions/s3\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"cols\":[50],\"rows\":[8]}},{\"http\":\"POST /sessions/s4\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"cols\":true,\"rows\":true}},{\"http\":\"POST /sessions/s5\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"cols\":\"\",\"rows\":null}},{\"http\":\"POST /sessions/s6\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"cols\":-5,\"rows\":-1}},{\"http\":\"POST /sessions/s7\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"cols\":1e-7,\"rows\":0.5}},{\"http\":\"POST /sessions/s8\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"cols\":\"Infinity\",\"rows\":3}},{\"http\":\"POST /sessions/s9\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"cols\":null,\"rows\":3}},{\"http\":\"POST /sessions/s10\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"cols\":\"12abc\",\"rows\":3}},{\"http\":\"POST /sessions/s11\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"cols\":[],\"rows\":[[]]}},{\"http\":\"POST /sessions/s12\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"cols\":[1,2],\"rows\":3}},{\"http\":\"POST /sessions/s13\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"cols\":{},\"rows\":3}},{\"http\":\"GET /sessions\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -797,7 +748,6 @@
     "win32": "no /bin/sh"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -808,7 +758,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"]}},{\"ws\":\"?session=k\",\"name\":\"a\"},{\"recv\":\"a\",\"until\":{\"type\":\"replay-end\"}},{\"recv\":\"a\",\"until\":{\"quiet\":200}},{\"send\":\"a\",\"text\":\"{\\\"type\\\":\\\"ping\\\",\\\"t\\\":{\\\"b\\\":1,\\\"2\\\":0,\\\"1\\\":5,\\\"a\\\":[]}}\"},{\"send\":\"a\",\"text\":\"{\\\"type\\\":\\\"ping\\\",\\\"t\\\":1.50}\"},{\"send\":\"a\",\"text\":\"{\\\"type\\\":\\\"ping\\\",\\\"t\\\":-0}\"},{\"send\":\"a\",\"text\":\"{\\\"type\\\":\\\"ping\\\",\\\"t\\\":1e400}\"},{\"send\":\"a\",\"text\":\"{\\\"type\\\":\\\"ping\\\",\\\"t\\\":12345678901234567890}\"},{\"send\":\"a\",\"text\":\"{\\\"type\\\":\\\"ping\\\",\\\"t\\\":0.1}\"},{\"send\":\"a\",\"text\":\"{\\\"type\\\":\\\"ping\\\",\\\"t\\\":1e21}\"},{\"send\":\"a\",\"text\":\"{\\\"type\\\":\\\"ping\\\",\\\"t\\\":1e-7}\"},{\"send\":\"a\",\"text\":\"{\\\"type\\\":\\\"ping\\\",\\\"t\\\":\\\"\\\\ud800\\\"}\"},{\"send\":\"a\",\"text\":\"{\\\"type\\\":\\\"ping\\\",\\\"t\\\":\\\"\\\\u2028x\\\"}\"},{\"send\":\"a\",\"text\":\"{\\\"type\\\":\\\"ping\\\",\\\"t\\\":[]}\"},{\"send\":\"a\",\"text\":\"{\\\"type\\\":\\\"ping\\\",\\\"t\\\":{}}\"},{\"send\":\"a\",\"text\":\"{\\\"type\\\":\\\"ping\\\",\\\"t\\\":false}\"},{\"send\":\"a\",\"text\":\"{\\\"type\\\":\\\"ping\\\",\\\"t\\\":\\\"é\\\\n\\\"}\"},{\"send\":\"a\",\"text\":\"{\\\"type\\\":\\\"ping\\\",\\\"t\\\":{\\\"__proto__\\\":1}}\"},{\"send\":\"a\",\"text\":\"{\\\"type\\\":\\\"ping\\\",\\\"t\\\":{\\\"a\\\":1,\\\"a\\\":2}}\"},{\"recv\":\"a\",\"until\":{\"quiet\":300}}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -822,7 +771,6 @@
     "win32": "a program under ConPTY sees no resize"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -833,7 +781,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdin.on('data', (d) => process.stdout.write('got ' + Buffer.from(d).toString('hex') + '\\\\n')); process.stdout.write('ready\\\\n'); setTimeout(() => {}, 30000)\"]}},{\"wait\":\"k\",\"contains\":\"ready\\r\\n\"},{\"http\":\"POST /sessions/k/input\",\"body\":\"hello\"},{\"http\":\"POST /sessions/k/input?cr=1\",\"body\":\" world\"},{\"wait\":\"k\",\"contains\":\"0a\\r\\n\"},{\"http\":\"POST /sessions/k/input?cr=yes\",\"body\":\"x\"},{\"http\":\"POST /sessions/k/input\",\"body\":\"\\r\"},{\"wait\":\"k\",\"contains\":\"got 780a\\r\\n\"},{\"http\":\"GET /sessions/k/buffer\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -844,7 +791,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdin.setRawMode(true); process.stdin.on('data', (d) => process.stdout.write('got ' + Buffer.from(d).toString('hex') + '\\\\n')); process.stdout.write('ready\\\\n'); setTimeout(() => {}, 30000)\"]}},{\"wait\":\"k\",\"contains\":\"ready\\r\\n\"},{\"http\":\"POST /sessions/k/input\",\"bodyHex\":\"61ff62c3\"},{\"wait\":\"k\",\"contains\":\"bd\\r\\n\"},{\"http\":\"GET /sessions/k/buffer\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -855,7 +801,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"x\\\"); setTimeout(() => {}, 30000)\"]}},{\"wait\":\"k\",\"contains\":\"x\"},{\"http\":\"DELETE /sessions/k\"},{\"until\":\"log\",\"contains\":\"PTY exited\"},{\"http\":\"GET /sessions\"},{\"http\":\"DELETE /sessions/k\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -866,7 +811,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"a\\\\x1b[31mred\\\\x1b[0m\\\\tb\\\\n\\\\u00e9\\\\u2500\\\\n\\\"); setTimeout(() => {}, 30000)\"]}},{\"wait\":\"k\",\"contains\":\"─\\r\\n\"},{\"http\":\"GET /sessions/k/buffer\"},{\"http\":\"GET /sessions/k/buffer?strip=0\"},{\"http\":\"GET /sessions/k/buffer?tail=0\"},{\"http\":\"GET /sessions/k/buffer?tail=-3\"},{\"http\":\"GET /sessions/k/buffer?tail=abc\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -877,7 +821,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"one\\\\ntwo \\\\x1b[1mbold\\\\x1b[0m\\\\nabc\\\\rX\\\\nfour   \\\\n\\\\n\\\\n\\\"); setTimeout(() => {}, 30000)\"]}},{\"wait\":\"k\",\"contains\":\"four   \\r\\n\\r\\n\\r\\n\"},{\"http\":\"GET /sessions/k/buffer?strip=1\"},{\"http\":\"GET /sessions/k/buffer?tail=2\"},{\"http\":\"GET /sessions/k/buffer?tail=2x\"},{\"http\":\"GET /sessions/k/buffer?offset=1\"},{\"http\":\"GET /sessions/k/buffer?tail=1&offset=2\"},{\"http\":\"GET /sessions/k/buffer?offset=99\"},{\"http\":\"GET /sessions/k/buffer?strip=1&tail=99\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -888,7 +831,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"0123456789abcdefghij\\\\n\\\"); setTimeout(() => {}, 30000)\"],\"cols\":10,\"rows\":5}},{\"wait\":\"k\",\"contains\":\"j\\r\\n\"},{\"http\":\"GET /sessions/k/buffer?strip=1\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -899,7 +841,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"one\\\\ntwo\\\\x1b[2;2HXY\\\\x1b[K\\\\x1b[1;10Hfar\\\\x1b[3B\\\\x1b[5Dleft\\\\x1b[1G\\\\x1b[1@<\\\\x1b[2P\\\\n§\\\"); setTimeout(() => {}, 30000)\"],\"cols\":20,\"rows\":5}},{\"wait\":\"k\",\"contains\":\"§\"},{\"http\":\"GET /sessions/k/buffer?strip=1\"},{\"http\":\"GET /sessions/k/buffer?tail=2\"},{\"http\":\"GET /sessions/k/buffer?tail=1&offset=1\"},{\"http\":\"GET /summary?cwd=<CWD>\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -910,7 +851,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"old\\\\nlines\\\\x1b[2J\\\\x1b[Hnew\\\\x1b[3;1Hthird\\\\n§\\\"); setTimeout(() => {}, 30000)\"],\"cols\":20,\"rows\":5}},{\"wait\":\"k\",\"contains\":\"§\"},{\"http\":\"GET /sessions/k/buffer?strip=1\"},{\"http\":\"GET /sessions/k/buffer?tail=2\"},{\"http\":\"GET /sessions/k/buffer?tail=1&offset=1\"},{\"http\":\"GET /summary?cwd=<CWD>\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -921,7 +861,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"main\\\\n\\\\x1b[?1049halt screen\\\\x1b[2;3Hhere\\\\n§\\\"); setTimeout(() => {}, 30000)\"],\"cols\":20,\"rows\":5}},{\"wait\":\"k\",\"contains\":\"§\"},{\"http\":\"GET /sessions/k/buffer?strip=1\"},{\"http\":\"GET /sessions/k/buffer?tail=2\"},{\"http\":\"GET /sessions/k/buffer?tail=1&offset=1\"},{\"http\":\"GET /summary?cwd=<CWD>\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -932,7 +871,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"main\\\\n\\\\x1b[?1049halt\\\\x1b[?1049lback\\\\n§\\\"); setTimeout(() => {}, 30000)\"],\"cols\":20,\"rows\":5}},{\"wait\":\"k\",\"contains\":\"§\"},{\"http\":\"GET /sessions/k/buffer?strip=1\"},{\"http\":\"GET /sessions/k/buffer?tail=2\"},{\"http\":\"GET /sessions/k/buffer?tail=1&offset=1\"},{\"http\":\"GET /summary?cwd=<CWD>\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -943,7 +881,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"1\\\\n2\\\\n3\\\\n4\\\\x1b[2;4r\\\\x1b[4;1H\\\\nA\\\\nB\\\\x1b[r\\\\x1b[1;1H\\\\x1bM\\\\x1bMtop\\\\n§\\\"); setTimeout(() => {}, 30000)\"],\"cols\":20,\"rows\":5}},{\"wait\":\"k\",\"contains\":\"§\"},{\"http\":\"GET /sessions/k/buffer?strip=1\"},{\"http\":\"GET /sessions/k/buffer?tail=2\"},{\"http\":\"GET /sessions/k/buffer?tail=1&offset=1\"},{\"http\":\"GET /summary?cwd=<CWD>\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -954,7 +891,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"\\\\x1b(0lqqk\\\\nx  x\\\\nmqqj\\\\x1b(B ok\\\\n§\\\"); setTimeout(() => {}, 30000)\"],\"cols\":20,\"rows\":5}},{\"wait\":\"k\",\"contains\":\"§\"},{\"http\":\"GET /sessions/k/buffer?strip=1\"},{\"http\":\"GET /sessions/k/buffer?tail=2\"},{\"http\":\"GET /sessions/k/buffer?tail=1&offset=1\"},{\"http\":\"GET /summary?cwd=<CWD>\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -965,7 +901,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"a\\\\tb\\\\tc\\\\x08\\\\x08X\\\\nwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww\\\\x1b[?7lnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn\\\\x1b[?7h\\\\n§\\\"); setTimeout(() => {}, 30000)\"],\"cols\":20,\"rows\":5}},{\"wait\":\"k\",\"contains\":\"§\"},{\"http\":\"GET /sessions/k/buffer?strip=1\"},{\"http\":\"GET /sessions/k/buffer?tail=2\"},{\"http\":\"GET /sessions/k/buffer?tail=1&offset=1\"},{\"http\":\"GET /summary?cwd=<CWD>\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -976,7 +911,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"abc\\\\x1b[4h\\\\x1b[1GZ\\\\x1b[4l\\\\nl2\\\\nl3\\\\x1b[2;1H\\\\x1b[M\\\\x1b[L\\\\n§\\\"); setTimeout(() => {}, 30000)\"],\"cols\":20,\"rows\":5}},{\"wait\":\"k\",\"contains\":\"§\"},{\"http\":\"GET /sessions/k/buffer?strip=1\"},{\"http\":\"GET /sessions/k/buffer?tail=2\"},{\"http\":\"GET /sessions/k/buffer?tail=1&offset=1\"},{\"http\":\"GET /summary?cwd=<CWD>\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -987,7 +921,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"gone\\\\x1bc\\\\x1b#8\\\\x1b[3;3Hz\\\\n§\\\"); setTimeout(() => {}, 30000)\"],\"cols\":20,\"rows\":5}},{\"wait\":\"k\",\"contains\":\"§\"},{\"http\":\"GET /sessions/k/buffer?strip=1\"},{\"http\":\"GET /sessions/k/buffer?tail=2\"},{\"http\":\"GET /sessions/k/buffer?tail=1&offset=1\"},{\"http\":\"GET /summary?cwd=<CWD>\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -998,7 +931,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"[    ] 0%\\\\r[=   ] 25%\\\\r[==  ] 50%\\\\r[====] 100%\\\\ndone\\\\n§\\\"); setTimeout(() => {}, 30000)\"],\"cols\":20,\"rows\":5}},{\"wait\":\"k\",\"contains\":\"§\"},{\"http\":\"GET /sessions/k/buffer?strip=1\"},{\"http\":\"GET /sessions/k/buffer?tail=2\"},{\"http\":\"GET /sessions/k/buffer?tail=1&offset=1\"},{\"http\":\"GET /summary?cwd=<CWD>\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1009,7 +941,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"line 0\\\\nline 1\\\\nline 2\\\\nline 3\\\\nline 4\\\\nline 5\\\\nline 6\\\\nline 7\\\\nline 8\\\\nline 9\\\\nline 10\\\\nline 11\\\\nline 12\\\\nline 13\\\\nline 14\\\\nline 15\\\\nline 16\\\\nline 17\\\\nline 18\\\\nline 19\\\\nline 20\\\\nline 21\\\\nline 22\\\\nline 23\\\\nline 24\\\\nline 25\\\\nline 26\\\\nline 27\\\\nline 28\\\\nline 29\\\\n§\\\"); setTimeout(() => {}, 30000)\"],\"cols\":20,\"rows\":5}},{\"wait\":\"k\",\"contains\":\"§\"},{\"http\":\"GET /sessions/k/buffer?strip=1\"},{\"http\":\"GET /sessions/k/buffer?tail=2\"},{\"http\":\"GET /sessions/k/buffer?tail=1&offset=1\"},{\"http\":\"GET /summary?cwd=<CWD>\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1020,7 +951,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"abcdefghijklmnopqrs日本\\\\n😀😀😀😀😀😀😀😀😀😀x\\\\n§\\\"); setTimeout(() => {}, 30000)\"],\"cols\":20,\"rows\":5}},{\"wait\":\"k\",\"contains\":\"§\"},{\"http\":\"GET /sessions/k/buffer?strip=1\"},{\"http\":\"GET /sessions/k/buffer?tail=2\"},{\"http\":\"GET /sessions/k/buffer?tail=1&offset=1\"},{\"http\":\"GET /summary?cwd=<CWD>\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1031,7 +961,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"0123456789abcdefghijkl\\\\n§\\\"); setTimeout(() => {}, 30000)\"],\"cols\":10.7,\"rows\":3.5}},{\"wait\":\"k\",\"contains\":\"§\"},{\"http\":\"GET /sessions/k/buffer?strip=1\"},{\"http\":\"GET /sessions/k/buffer?tail=2\"},{\"http\":\"GET /sessions/k/buffer?tail=1&offset=1\"},{\"http\":\"GET /summary?cwd=<CWD>\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1054,7 +983,6 @@
     "cd repo && echo a > a && echo b > b && git add a b && git commit -q -m one"
    ],
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1078,7 +1006,6 @@
     "cd repo && echo new > c && git add c && echo more >> b && echo u > untracked"
    ],
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1102,7 +1029,6 @@
     "cd repo && echo more >> a"
    ],
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1126,7 +1052,6 @@
     "cd repo && git rm -q b && git mv a moved"
    ],
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1145,7 +1070,6 @@
     "GIT_COMMITTER_DATE": "2026-01-01T00:00:00Z"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1170,7 +1094,6 @@
     "cd repo && echo m > m && git add m && git commit -q -m mine && git commit -q --allow-empty -m mine2 && git fetch -q"
    ],
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1194,7 +1117,6 @@
     "cd repo && git checkout -q --detach"
    ],
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1205,7 +1127,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"⏺ Shall I go on?§\\\\n\\\"); setTimeout(() => {}, 30000)\"],\"cwd\":\"<CWD>\"}},{\"wait\":\"k\",\"contains\":\"§\"},{\"http\":\"GET /summary?cwd=<CWD>\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1216,7 +1137,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"※ recap: all done (disable recaps in /config)§\\\\n\\\"); setTimeout(() => {}, 30000)\"],\"cwd\":\"<CWD>\"}},{\"wait\":\"k\",\"contains\":\"§\"},{\"http\":\"GET /summary?cwd=<CWD>\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1227,7 +1147,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"✻ Thinking… (esc to interrupt)§\\\\n\\\"); setTimeout(() => {}, 30000)\"],\"cwd\":\"<CWD>\"}},{\"wait\":\"k\",\"contains\":\"§\"},{\"http\":\"GET /summary?cwd=<CWD>\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1238,7 +1157,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"✻ Worked for 2m 5s§\\\\n\\\"); setTimeout(() => {}, 30000)\"],\"cwd\":\"<CWD>\"}},{\"wait\":\"k\",\"contains\":\"§\"},{\"http\":\"GET /summary?cwd=<CWD>\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1249,7 +1167,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"Error: it failed§\\\\n\\\"); setTimeout(() => {}, 30000)\"],\"cwd\":\"<CWD>\"}},{\"wait\":\"k\",\"contains\":\"§\"},{\"http\":\"GET /summary?cwd=<CWD>\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1260,7 +1177,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"⏺ Shall I go on?\\\\nplain§\\\\n\\\"); setTimeout(() => {}, 30000)\"],\"cwd\":\"<CWD>\"}},{\"wait\":\"k\",\"contains\":\"§\"},{\"http\":\"GET /summary?cwd=<CWD>\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1271,7 +1187,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"x§\\\\n\\\"); setTimeout(() => {}, 30000)\"],\"cwd\":\"<CWD>/below\"}},{\"wait\":\"k\",\"contains\":\"§\"},{\"http\":\"GET /summary?cwd=<CWD>\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1282,7 +1197,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"x§\\\\n\\\"); setTimeout(() => {}, 30000)\"],\"cwd\":\"<CWD>/below\"}},{\"wait\":\"k\",\"contains\":\"§\"},{\"http\":\"GET /summary?cwd=<CWD>/bel\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1294,7 +1208,6 @@
     "WTX_REPO_BASE": "<ROOT>/repos"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1309,7 +1222,7 @@
    },
    "handback": {
     "linux": "bun loads .env files and bunfig.toml before wtx.mjs runs",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "bun loads .env files and bunfig.toml before wtx.mjs runs",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1325,7 +1238,7 @@
    },
    "handback": {
     "linux": "bun loads .env files and bunfig.toml before wtx.mjs runs",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "bun loads .env files and bunfig.toml before wtx.mjs runs",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1340,7 +1253,6 @@
     "darwin": "macOS has no loopback address but 127.0.0.1 (a client from anywhere else needs a network)"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1354,7 +1266,6 @@
     "darwin": "macOS has no loopback address but 127.0.0.1 (a client from anywhere else needs a network)"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1372,7 +1283,7 @@
    },
    "handback": {
     "linux": "bun loads .env files and bunfig.toml before wtx.mjs runs",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "bun loads .env files and bunfig.toml before wtx.mjs runs",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1387,7 +1298,6 @@
     "darwin": "macOS has no loopback address but 127.0.0.1 (a client from anywhere else needs a network)"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1405,7 +1315,6 @@
     "win32": "$SHELL is a #! script, which Windows does not start"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1423,7 +1332,6 @@
     "win32": "$SHELL is a #! script, which Windows does not start"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1434,7 +1342,6 @@
     "PARITY_STEPS": "[{\"ws\":\"\"},{\"recv\":\"a\",\"until\":\"close\"},{\"ws\":\"?cwd=\",\"name\":\"b\"},{\"recv\":\"b\",\"until\":\"close\"},{\"ws\":\"?cwd=rel\",\"name\":\"c\"},{\"recv\":\"c\",\"until\":\"close\"},{\"ws\":\"?cwd=<CWD>/../x\",\"name\":\"d\"},{\"recv\":\"d\",\"until\":\"close\"},{\"http\":\"GET /sessions\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1455,7 +1362,6 @@
     "win32": "$SHELL is a #! script, which Windows does not start"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1473,7 +1379,6 @@
     "win32": "$SHELL is a #! script, which Windows does not start"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1484,7 +1389,6 @@
     "PARITY_STEPS": "[{\"ws\":\"?session=nope\"},{\"recv\":\"a\",\"until\":\"close\"},{\"http\":\"GET /sessions\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1502,7 +1406,6 @@
     "win32": "$SHELL is a #! script, which Windows does not start"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1513,7 +1416,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"named\\\\n\\\"); setTimeout(() => {}, 30000)\"]}},{\"wait\":\"k\",\"contains\":\"named\\r\\n\"},{\"ws\":\"?session=k&cwd=rel\",\"name\":\"a\"},{\"recv\":\"a\",\"until\":{\"type\":\"replay-end\"}},{\"recv\":\"a\",\"until\":{\"quiet\":300}},{\"http\":\"GET /sessions\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1531,7 +1433,6 @@
     "win32": "$SHELL is a #! script, which Windows does not start"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1545,7 +1446,6 @@
     "ls"
    ],
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1557,7 +1457,6 @@
     "SHELL": "<ROOT>/no-such-shell"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1568,7 +1467,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"]}},{\"ws\":\"?session=k\",\"name\":\"a\"},{\"recv\":\"a\",\"until\":{\"type\":\"replay-end\"}},{\"recv\":\"a\",\"until\":{\"quiet\":200}},{\"send\":\"a\",\"text\":\"{\\\"type\\\":\\\"ping\\\",\\\"t\\\":42}\"},{\"send\":\"a\",\"text\":\"{\\\"type\\\":\\\"ping\\\",\\\"t\\\":\\\"x\\\",\\\"more\\\":1}\"},{\"send\":\"a\",\"text\":\"{\\\"type\\\":\\\"ping\\\",\\\"t\\\":null}\"},{\"send\":\"a\",\"text\":\"{\\\"type\\\":\\\"ping\\\",\\\"t\\\":[1.50,{\\\"b\\\":1,\\\"a\\\":2}]}\"},{\"send\":\"a\",\"text\":\"{\\\"type\\\":\\\"ping\\\"}\"},{\"recv\":\"a\",\"until\":{\"quiet\":300}}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1579,7 +1477,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdin.setRawMode(true); process.stdin.on('data', (d) => process.stdout.write('got ' + Buffer.from(d).toString('hex') + '\\\\n')); process.stdout.write('ready\\\\n'); setTimeout(() => {}, 30000)\"]}},{\"wait\":\"k\",\"contains\":\"ready\\r\\n\"},{\"ws\":\"?session=k\",\"name\":\"a\"},{\"recv\":\"a\",\"until\":{\"type\":\"replay-end\"}},{\"recv\":\"a\",\"until\":{\"quiet\":200}},{\"send\":\"a\",\"text\":\"abc\"},{\"recv\":\"a\",\"until\":{\"text\":\"got 616263\\r\\n\"}},{\"send\":\"a\",\"text\":\"{\\\"type\\\":\\\"other\\\"}\"},{\"recv\":\"a\",\"until\":{\"text\":\"7d\\r\\n\"}},{\"send\":\"a\",\"text\":\"{\\\"type\\\":\\\"resize\\\",\\\"cols\\\":0,\\\"rows\\\":5}\"},{\"recv\":\"a\",\"until\":{\"text\":\"7d\\r\\n\"}},{\"send\":\"a\",\"binary\":\"xyz\"},{\"recv\":\"a\",\"until\":{\"text\":\"got 78797a\\r\\n\"}},{\"send\":\"a\",\"hex\":\"61ff62\"},{\"recv\":\"a\",\"until\":{\"text\":\"62\\r\\n\"}},{\"send\":\"a\",\"text\":\"not json {\"},{\"recv\":\"a\",\"until\":{\"text\":\"7b\\r\\n\"}}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1590,7 +1487,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"]}},{\"ws\":\"?session=k\",\"name\":\"a\"},{\"recv\":\"a\",\"until\":{\"type\":\"replay-end\"}},{\"close\":\"a\"},{\"until\":\"log\",\"contains\":\"disconnected\"},{\"http\":\"GET /sessions\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1601,7 +1497,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdin.on('data', (d) => process.stdout.write('got ' + Buffer.from(d).toString('hex') + '\\\\n')); process.stdout.write('ready\\\\n'); setTimeout(() => {}, 30000)\"]}},{\"wait\":\"k\",\"contains\":\"ready\\r\\n\"},{\"ws\":\"?session=k\",\"name\":\"a\"},{\"recv\":\"a\",\"until\":{\"type\":\"replay-end\"}},{\"ws\":\"?session=k\",\"name\":\"b\"},{\"recv\":\"b\",\"until\":{\"type\":\"replay-end\"}},{\"recv\":\"a\",\"until\":{\"quiet\":200}},{\"recv\":\"b\",\"until\":{\"quiet\":200}},{\"http\":\"POST /sessions/k/input?cr=1\",\"body\":\"hi\"},{\"recv\":\"a\",\"until\":{\"text\":\"0a\\r\\n\"}},{\"recv\":\"b\",\"until\":{\"text\":\"0a\\r\\n\"}}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1615,7 +1510,6 @@
     "win32": "a program under ConPTY sees no resize (bun's resize event does not fire), so the case waits out its timeouts and its program's life, and what it shows depends on timing"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1629,7 +1523,6 @@
     "win32": "a program under ConPTY sees no resize (bun's resize event does not fire), so the case waits out its timeouts and its program's life, and what it shows depends on timing"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1643,7 +1536,6 @@
     "win32": "a program under ConPTY sees no resize (bun's resize event does not fire), so the case waits out its timeouts and its program's life, and what it shows depends on timing"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1661,7 +1553,6 @@
     "win32": "$SHELL is a #! script, which Windows does not start"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1672,7 +1563,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"\\\\x1b]7;file://h/one\\\\x07\\\\x1b]7;file://h/two\\\\x07.\\\\n\\\"); setTimeout(() => {}, 30000)\"]}},{\"wait\":\"k\",\"contains\":\".\\r\\n\"},{\"http\":\"GET /sessions\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1683,7 +1573,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"\\\\x1b]7;file://host\\\\x07\\\\x1b]7;file://host/x\\\\n\\\"); setTimeout(() => {}, 30000)\"]}},{\"wait\":\"k\",\"contains\":\"/x\\r\\n\"},{\"http\":\"GET /sessions\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1694,7 +1583,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdin.setRawMode(true); let got = ''; process.stdin.on('data', (d) => { got += Buffer.from(d).toString('hex') }); setTimeout(() => process.stdout.write('\\\\x1b[c'), 100); setTimeout(() => process.stdout.write('\\\\x1b[6n'), 400); setTimeout(() => process.stdout.write('\\\\x1b[0c\\\\x1b[6n'), 700); setTimeout(() => process.stdout.write('answers ' + got + '\\\\n'), 1200); setTimeout(() => {}, 30000)\"]}},{\"wait\":\"k\",\"contains\":\"\\r\\n\"},{\"http\":\"GET /sessions/k/buffer\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1705,7 +1593,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"console.log('bye')\"]}},{\"until\":\"log\",\"contains\":\"PTY exited\"},{\"http\":\"GET /sessions/k/buffer\"},{\"http\":\"GET /sessions\"},{\"ws\":\"?session=k\",\"name\":\"a\"},{\"recv\":\"a\",\"until\":{\"type\":\"replay-end\"}},{\"recv\":\"a\",\"until\":{\"quiet\":300}},{\"http\":\"DELETE /sessions/k\"},{\"recv\":\"a\",\"until\":{\"quiet\":300}},{\"http\":\"GET /sessions\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1723,7 +1610,6 @@
     "win32": "$SHELL is a #! script, which Windows does not start"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1734,7 +1620,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"]}},{\"ws\":\"?session=k\",\"name\":\"a\"},{\"recv\":\"a\",\"until\":{\"type\":\"replay-end\"}},{\"recv\":\"a\",\"until\":{\"quiet\":200}},{\"http\":\"DELETE /sessions/k\"},{\"recv\":\"a\",\"until\":{\"text\":\"[session ended]\\u001b[0m\\r\\n\"}},{\"http\":\"GET /sessions\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1766,7 +1651,6 @@
     "win32": "there is no /bin/sh for bun-pty to start on Windows"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1784,7 +1668,7 @@
    },
    "handback": {
     "linux": "bun loads .env files and bunfig.toml before wtx.mjs runs",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "bun loads .env files and bunfig.toml before wtx.mjs runs",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1799,7 +1683,6 @@
     "win32": "there is no /bin/sh for bun-pty to start on Windows"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1813,7 +1696,6 @@
     "win32": "there is no /bin/sh for bun-pty to start on Windows"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1836,7 +1718,7 @@
    },
    "handback": {
     "linux": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1861,7 +1743,7 @@
    },
    "handback": {
     "linux": "src/cli-info.ts answers --help and --version",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "src/cli-info.ts answers --help and --version",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1881,7 +1763,7 @@
    },
    "handback": {
     "linux": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1901,7 +1783,7 @@
    },
    "handback": {
     "linux": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1930,7 +1812,7 @@
    },
    "handback": {
     "linux": "src/cli-info.ts answers --help and --version",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "src/cli-info.ts answers --help and --version",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1952,7 +1834,7 @@
    },
    "handback": {
     "linux": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1974,7 +1856,7 @@
    },
    "handback": {
     "linux": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -1999,7 +1881,7 @@
    },
    "handback": {
     "linux": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -2024,7 +1906,7 @@
    },
    "handback": {
     "linux": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -2047,7 +1929,7 @@
    },
    "handback": {
     "linux": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -2063,7 +1945,7 @@
    },
    "handback": {
     "linux": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -2079,7 +1961,7 @@
    },
    "handback": {
     "linux": "src/cli-info.ts answers --help and --version",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "src/cli-info.ts answers --help and --version",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -2096,7 +1978,7 @@
    },
    "handback": {
     "linux": "src/cli-info.ts answers --help and --version",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "src/cli-info.ts answers --help and --version",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -2112,7 +1994,7 @@
    },
    "handback": {
     "linux": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -2130,7 +2012,7 @@
    },
    "handback": {
     "linux": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -2147,7 +2029,7 @@
    },
    "handback": {
     "linux": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -2164,7 +2046,7 @@
    },
    "handback": {
     "linux": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -2184,7 +2066,7 @@
    },
    "handback": {
     "linux": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -3199,7 +3081,7 @@
    },
    "handback": {
     "linux": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -3218,7 +3100,7 @@
    },
    "handback": {
     "linux": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -3233,7 +3115,7 @@
    },
    "handback": {
     "linux": "WTX_NO_NATIVE is set: the binary hands every invocation to wtx.mjs",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "WTX_NO_NATIVE is set: the binary hands every invocation to wtx.mjs",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -3248,7 +3130,7 @@
    },
    "handback": {
     "linux": "WTX_NO_NATIVE is set: the binary hands every invocation to wtx.mjs",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "WTX_NO_NATIVE is set: the binary hands every invocation to wtx.mjs",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -3262,7 +3144,7 @@
    },
    "handback": {
     "linux": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -3277,7 +3159,7 @@
    },
    "handback": {
     "linux": "bun colours console.error by rules of its own for FORCE_COLOR and NO_COLOR",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "bun colours console.error by rules of its own for FORCE_COLOR and NO_COLOR",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -3293,7 +3175,7 @@
    },
    "handback": {
     "linux": "bun colours console.error by rules of its own for FORCE_COLOR and NO_COLOR",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "bun colours console.error by rules of its own for FORCE_COLOR and NO_COLOR",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -3308,7 +3190,7 @@
    },
    "handback": {
     "linux": "bun reads variables of its own (BUN_OPTIONS, NODE_ENV): wtx.mjs runs under them",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "bun reads variables of its own (BUN_OPTIONS, NODE_ENV): wtx.mjs runs under them",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -3326,7 +3208,7 @@
    "tty": true,
    "handback": {
     "linux": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -3344,7 +3226,7 @@
    "tty": "stdout",
    "handback": {
     "linux": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -3363,7 +3245,7 @@
    "tty": true,
    "handback": {
     "linux": "bun colours console.error by rules of its own for FORCE_COLOR and NO_COLOR",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "bun colours console.error by rules of its own for FORCE_COLOR and NO_COLOR",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -3382,7 +3264,7 @@
    "tty": true,
    "handback": {
     "linux": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -3396,7 +3278,7 @@
    },
    "handback": {
     "linux": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -3410,7 +3292,7 @@
    },
    "handback": {
     "linux": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -3424,7 +3306,7 @@
    },
    "handback": {
     "linux": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -3442,7 +3324,7 @@
    ],
    "handback": {
     "linux": "bun reads variables of its own (BUN_OPTIONS, NODE_ENV): wtx.mjs runs under them",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "bun reads variables of its own (BUN_OPTIONS, NODE_ENV): wtx.mjs runs under them",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -3460,7 +3342,7 @@
    },
    "handback": {
     "linux": "bun loads .env files and bunfig.toml before wtx.mjs runs",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "bun loads .env files and bunfig.toml before wtx.mjs runs",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -3478,7 +3360,7 @@
    },
    "handback": {
     "linux": "bun loads .env files and bunfig.toml before wtx.mjs runs",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "bun loads .env files and bunfig.toml before wtx.mjs runs",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -3495,7 +3377,7 @@
    },
    "handback": {
     "linux": "bun fails on a package.json or tsconfig.json that is not JSON, in its own words",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "bun fails on a package.json or tsconfig.json that is not JSON, in its own words",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -3512,7 +3394,7 @@
    },
    "handback": {
     "linux": "bun fails on a package.json or tsconfig.json that is not JSON, in its own words",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "bun fails on a package.json or tsconfig.json that is not JSON, in its own words",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -3529,7 +3411,7 @@
    ],
    "handback": {
     "linux": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -3546,7 +3428,7 @@
    },
    "handback": {
     "linux": "bun loads .env files and bunfig.toml before wtx.mjs runs",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "bun loads .env files and bunfig.toml before wtx.mjs runs",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -3563,7 +3445,7 @@
    },
    "handback": {
     "linux": "bun loads .env files and bunfig.toml before wtx.mjs runs",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "bun loads .env files and bunfig.toml before wtx.mjs runs",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -3582,7 +3464,7 @@
    },
    "handback": {
     "linux": "bun reads variables of its own (BUN_OPTIONS, NODE_ENV): wtx.mjs runs under them",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "bun reads variables of its own (BUN_OPTIONS, NODE_ENV): wtx.mjs runs under them",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -3600,7 +3482,7 @@
    },
    "handback": {
     "linux": "bun loads .env files and bunfig.toml before wtx.mjs runs",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "bun loads .env files and bunfig.toml before wtx.mjs runs",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -3617,7 +3499,7 @@
    },
    "handback": {
     "linux": "bun loads .env files and bunfig.toml before wtx.mjs runs",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "bun loads .env files and bunfig.toml before wtx.mjs runs",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -3641,7 +3523,7 @@
    },
    "handback": {
     "linux": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -3662,7 +3544,7 @@
    },
    "handback": {
     "linux": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -3686,7 +3568,7 @@
    },
    "handback": {
     "linux": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -3710,7 +3592,7 @@
    },
    "handback": {
     "linux": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -3725,7 +3607,7 @@
    },
    "handback": {
     "linux": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -3741,7 +3623,7 @@
    },
    "handback": {
     "linux": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -3759,7 +3641,6 @@
     "win32": "POSIX paths, a #! script and /bin/sh"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -3779,7 +3660,6 @@
     "win32": "POSIX paths, a #! script and /bin/sh"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -3796,7 +3676,6 @@
     "win32": "POSIX paths, a #! script and /bin/sh"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -3814,7 +3693,7 @@
    },
    "handback": {
     "linux": "bun loads .env files and bunfig.toml before wtx.mjs runs",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "bun loads .env files and bunfig.toml before wtx.mjs runs",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -3825,7 +3704,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"x\\\"); setTimeout(() => {}, 30000)\"]}},{\"wait\":\"k\",\"contains\":\"x\"},{\"http\":\"HEAD /sessions\"},{\"http\":\"OPTIONS /sessions\"},{\"http\":\"HEAD /sessions/k/buffer\"},{\"http\":\"OPTIONS /sessions/k\"},{\"http\":\"HEAD /summary?cwd=<CWD>\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -3836,7 +3714,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"a\\\\nb\\\\nc\\\\n\\\"); setTimeout(() => {}, 30000)\"]}},{\"wait\":\"k\",\"contains\":\"c\\r\\n\"},{\"http\":\"GET /sessions/k/buffer?tail=99999999999\"},{\"http\":\"GET /sessions/k/buffer?tail=1e21&offset=1\"},{\"http\":\"GET /sessions/k/buffer?tail=999999999999999999999\"},{\"http\":\"GET /sessions/k/buffer?offset=abc&strip=1\"},{\"http\":\"GET /sessions/k/buffer?tail=4294967295\"},{\"http\":\"GET /sessions/k/buffer?tail=%201\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -3847,7 +3724,6 @@
     "PARITY_STEPS": "[{\"http\":\"GET http://127.0.0.1:{PORT}/sessions\"},{\"http\":\"GET http://elsewhere.test/sessions\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -3858,7 +3734,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"one\\\\ntwo\\\\nthree\\\\n\\\"); setTimeout(() => {}, 30000)\"]}},{\"wait\":\"k\",\"contains\":\"three\"},{\"http\":\"GET /sessions/k/buffer?tail=1&tail=2\"},{\"http\":\"GET /sessions/k/buffer?strip=0&strip=1\"},{\"http\":\"GET /summary?cwd=/nowhere&cwd=<CWD>\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -3870,7 +3745,6 @@
    },
    "timeout": 60,
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -3881,7 +3755,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/%F0%9F%98%80\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"]}},{\"http\":\"POST /sessions/a%2Fb\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"]}},{\"http\":\"POST /sessions/c+d\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"]}},{\"http\":\"GET /sessions\"},{\"http\":\"GET /sessions/c+d/buffer\"},{\"http\":\"DELETE /sessions/a%2Fb\"},{\"http\":\"GET /sessions\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -3899,7 +3772,6 @@
     "win32": "POSIX paths, a #! script and /bin/sh"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -3910,7 +3782,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(process.argv.slice(1).join('|') + '.'); setTimeout(() => {}, 30000)\",\"é 😀\",\"a\\nb\"]}},{\"wait\":\"k\",\"contains\":\".\"},{\"http\":\"GET /sessions/k/buffer\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -3931,7 +3802,6 @@
     "win32": "POSIX paths, a #! script and /bin/sh"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -3950,7 +3820,6 @@
     "win32": "POSIX paths, a #! script and /bin/sh"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -3964,7 +3833,6 @@
     "win32": "POSIX paths, a #! script and /bin/sh"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -3975,7 +3843,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"日本語のテキスト😀😀😀abc\\\\n\\\\u00e9\\\\u0301x\\\\n\\\"); setTimeout(() => {}, 30000)\"],\"cols\":12,\"rows\":6}},{\"wait\":\"k\",\"contains\":\"x\\r\\n\"},{\"http\":\"GET /sessions/k/buffer?strip=1\"},{\"http\":\"GET /sessions/k/buffer?tail=2\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -3986,7 +3853,6 @@
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdout.write(\\\"⏺ Done?§\\\\n\\\"); setTimeout(() => {}, 30000)\"],\"cwd\":\"<CWD>/x y\"}},{\"wait\":\"k\",\"contains\":\"§\"},{\"http\":\"GET /summary?cwd=<CWD>/x%20y/\"},{\"http\":\"GET /summary?cwd=<CWD>/x+y\"},{\"http\":\"GET /summary?cwd=<CWD>/x%20y\"}]"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -3998,7 +3864,6 @@
     "WTX_REPO_BASE": "<ROOT>/repos/"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -4010,7 +3875,6 @@
     "TERMINAL_WS_PORT": "0"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -4022,7 +3886,6 @@
     "TERMINAL_WS_PORT": "0{PORT}"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -4035,7 +3898,7 @@
    },
    "handback": {
     "linux": "a host that is not an IPv4 address in its usual form is resolved by bun",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "a host that is not an IPv4 address in its usual form is resolved by bun",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -4048,7 +3911,7 @@
    },
    "handback": {
     "linux": "a host that is not an IPv4 address in its usual form is resolved by bun",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "a host that is not an IPv4 address in its usual form is resolved by bun",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -4061,7 +3924,7 @@
    },
    "handback": {
     "linux": "a host that is not an IPv4 address in its usual form is resolved by bun",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "a host that is not an IPv4 address in its usual form is resolved by bun",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -4076,7 +3939,6 @@
     "darwin": "macOS has no loopback address but 127.0.0.1 (a client from anywhere else needs a network)"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -4094,7 +3956,7 @@
    },
    "handback": {
     "linux": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -4113,7 +3975,7 @@
    },
    "handback": {
     "linux": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -4134,7 +3996,7 @@
    },
    "handback": {
     "linux": "src/cli-info.ts answers --help and --version",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "src/cli-info.ts answers --help and --version",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -4157,7 +4019,7 @@
    },
    "handback": {
     "linux": "bun loads .env files and bunfig.toml before wtx.mjs runs",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "bun loads .env files and bunfig.toml before wtx.mjs runs",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -4180,7 +4042,7 @@
    },
    "handback": {
     "linux": "bun reads variables of its own (BUN_OPTIONS, NODE_ENV): wtx.mjs runs under them",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "bun reads variables of its own (BUN_OPTIONS, NODE_ENV): wtx.mjs runs under them",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -4203,7 +4065,7 @@
    },
    "handback": {
     "linux": "bun loads .env files and bunfig.toml before wtx.mjs runs",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "bun loads .env files and bunfig.toml before wtx.mjs runs",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -4225,7 +4087,7 @@
    },
    "handback": {
     "linux": "bun loads .env files and bunfig.toml before wtx.mjs runs",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "bun loads .env files and bunfig.toml before wtx.mjs runs",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -4247,7 +4109,7 @@
    },
    "handback": {
     "linux": "bun loads .env files and bunfig.toml before wtx.mjs runs",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "bun loads .env files and bunfig.toml before wtx.mjs runs",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -4269,7 +4131,7 @@
    },
    "handback": {
     "linux": "bun loads .env files and bunfig.toml before wtx.mjs runs",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "bun loads .env files and bunfig.toml before wtx.mjs runs",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -4291,7 +4153,7 @@
    },
    "handback": {
     "linux": "bun reads variables of its own (BUN_OPTIONS, NODE_ENV): wtx.mjs runs under them",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "bun reads variables of its own (BUN_OPTIONS, NODE_ENV): wtx.mjs runs under them",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -4313,7 +4175,7 @@
    },
    "handback": {
     "linux": "bun reads variables of its own (BUN_OPTIONS, NODE_ENV): wtx.mjs runs under them",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "bun reads variables of its own (BUN_OPTIONS, NODE_ENV): wtx.mjs runs under them",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -4336,7 +4198,7 @@
    },
    "handback": {
     "linux": "bun loads .env files and bunfig.toml before wtx.mjs runs",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "bun loads .env files and bunfig.toml before wtx.mjs runs",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -4359,7 +4221,7 @@
    },
    "handback": {
     "linux": "WTX_NO_NATIVE is set: the binary hands every invocation to wtx.mjs",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "WTX_NO_NATIVE is set: the binary hands every invocation to wtx.mjs",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -4381,7 +4243,7 @@
    },
    "handback": {
     "linux": "bun reads variables of its own (BUN_OPTIONS, NODE_ENV): wtx.mjs runs under them",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "bun reads variables of its own (BUN_OPTIONS, NODE_ENV): wtx.mjs runs under them",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -4403,7 +4265,7 @@
    },
    "handback": {
     "linux": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "Bun.serve refuses the port in its own words (a RangeError with the source line)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -4424,7 +4286,7 @@
    },
    "handback": {
     "linux": "bun fails on a package.json or tsconfig.json that is not JSON, in its own words",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "bun fails on a package.json or tsconfig.json that is not JSON, in its own words",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -4441,7 +4303,6 @@
     "win32": "npm installs a command shim (.cmd) on Windows, which this layout of symbolic links is not"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -4460,7 +4321,7 @@
    },
    "handback": {
     "linux": "bun loads .env files and bunfig.toml before wtx.mjs runs",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "bun loads .env files and bunfig.toml before wtx.mjs runs",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -4480,7 +4341,7 @@
    },
    "handback": {
     "linux": "bun loads .env files and bunfig.toml before wtx.mjs runs",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "bun loads .env files and bunfig.toml before wtx.mjs runs",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -4500,7 +4361,7 @@
    },
    "handback": {
     "linux": "bun loads .env files and bunfig.toml before wtx.mjs runs",
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
+    "darwin": "bun loads .env files and bunfig.toml before wtx.mjs runs",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   },
@@ -4517,7 +4378,6 @@
     "win32": "npm installs a command shim (.cmd) on Windows, which this layout of symbolic links is not"
    },
    "handback": {
-    "darwin": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)",
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
    }
   }

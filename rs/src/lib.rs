@@ -25,8 +25,9 @@
 //!   parser and answers, req.url, the heads of responses, frames);
 //! - `serve` (feature "serve", on by default; Unix): the server itself, on
 //!   one thread, with a PTY per session as bun-pty makes it. The binary runs
-//!   it on Linux x64, where rs/parity.json proves it answers as wtx.mjs does,
-//!   and only for a start-up it follows exactly (`serve::plan`).
+//!   it on Linux x64 and macOS arm64, where rs/parity.json proves it
+//!   answers as wtx.mjs does, and only for a start-up it follows exactly
+//!   (`serve::plan`).
 
 pub mod api;
 pub mod js;
