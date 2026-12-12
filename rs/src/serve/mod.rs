@@ -620,6 +620,20 @@ const ACCEPT_BACKOFF: std::time::Duration = std::time::Duration::from_millis(20)
 /// enough. Only what is used is ever touched.
 const SERVER_STACK: usize = 512 << 20;
 
+/// What a closed connection held goes back to the system, as it does from
+/// bun (mimalloc): musl and macOS map large blocks of their own and unmap
+/// them when freed, and so does glibc, until it frees one and raises its
+/// threshold to that size; from then on such blocks stay in its arenas
+/// (100 MiB and more, after a few clients that left large answers unread).
+/// A threshold set keeps it where it is.
+fn give_back_large_blocks() {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    // SAFETY: mallopt only sets a parameter of the allocator.
+    unsafe {
+        libc::mallopt(libc::M_MMAP_THRESHOLD, 128 * 1024);
+    }
+}
+
 /// Serves until the process is ended.
 pub fn run(plan: Plan) -> ! {
     let (tx, rx) = std::sync::mpsc::channel::<Plan>();
@@ -642,6 +656,7 @@ pub fn run(plan: Plan) -> ! {
 
 fn serve(plan: Plan) {
     raise_open_files_limit();
+    give_back_large_blocks();
     let Plan { listener, port, config, env, cwd, host } = plan;
     let core = Core {
         server: api::Server::new(config),

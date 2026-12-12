@@ -13,6 +13,14 @@
 //! written with `tryEnd`, is pending until the socket has taken it). So a
 //! client that sends and never reads holds one response at most.
 //!
+//! Nor does a client that stops reading hold its connection: as uWS's
+//! timeouts do, the idle timeout starts again only where the socket took
+//! some of what waited (`onWritable`), and when it ends the socket closes
+//! at once, what waits dropped (HttpContext.h's `onTimeout` and a
+//! WebSocket's `onTimeout`, `onEnd`: `us_socket_close`). A FIN after an
+//! HTTP response (`Connection: close`) waits as long for the socket to
+//! take the rest.
+//!
 //! Reads go through one buffer for all connections, kept by the thread.
 
 use super::{with_core, Shared};
@@ -26,7 +34,7 @@ use std::io::ErrorKind;
 use std::net::SocketAddr;
 use std::os::fd::AsRawFd;
 use std::rc::Rc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tokio::net::TcpStream;
 
 /// How long an HTTP connection may stay silent (bun's default idleTimeout).
@@ -44,6 +52,14 @@ pub(crate) struct Client {
     aborted: Cell<bool>,
     /// End the socket (its FIN) once what waits is written.
     ending: Cell<bool>,
+    /// How long that end waits for the socket to take some of what waits
+    /// (none: as long as the reading side keeps the connection), counted
+    /// from when it was asked or the last write that went through.
+    end_limit: Cell<Option<(Instant, Duration)>>,
+    /// When the timeout last started again from the writing side: the
+    /// writer wrote some of what waited (uWS's `onWritable`), or a
+    /// WebSocket message went out whole (`resetIdleTimeoutOnSend`).
+    active_at: Cell<Instant>,
     socket: RefCell<Option<ws::Socket>>,
     /// The close handler ran for this WebSocket.
     close_handled: Cell<bool>,
@@ -64,6 +80,8 @@ impl Client {
             gone: Cell::new(false),
             aborted: Cell::new(false),
             ending: Cell::new(false),
+            end_limit: Cell::new(None),
+            active_at: Cell::new(Instant::now()),
             socket: RefCell::new(None),
             close_handled: Cell::new(false),
         }
@@ -107,6 +125,14 @@ impl Client {
         self.wake.notify_one();
     }
 
+    /// The FIN once what waits is written, or the socket closed (what waits
+    /// dropped) if it takes none of it for `limit`: an HTTP connection's
+    /// timeout.
+    fn end_within(&self, limit: Duration) {
+        self.end_limit.set(Some((Instant::now(), limit)));
+        self.end();
+    }
+
     /// Whether written bytes wait for the socket to take them.
     fn backed_up(&self) -> bool {
         !self.out.borrow().is_empty()
@@ -131,7 +157,13 @@ impl Client {
         };
         match sent {
             (Some(bytes), n) => match self.write(&bytes) {
-                Written::All => n as f64,
+                Written::All => {
+                    if let Some(socket) = self.socket.borrow_mut().as_mut() {
+                        socket.sent();
+                    }
+                    self.active_at.set(Instant::now());
+                    n as f64
+                }
                 Written::Partly => -1.0,
                 Written::Gone => 0.0,
             },
@@ -151,7 +183,8 @@ impl Client {
                 ws::WsEvent::Write(bytes) => {
                     self.write(&bytes);
                 }
-                ws::WsEvent::Shutdown | ws::WsEvent::End => self.end(),
+                ws::WsEvent::Shutdown => self.end(),
+                ws::WsEvent::End => self.abort(),
                 _ => {}
             }
         }
@@ -159,12 +192,14 @@ impl Client {
 }
 
 /// Writes what waits, as the socket takes it; then the FIN, when asked.
+/// It lets go of the socket (and so closes it) as soon as it is aborted,
+/// writable or not.
 async fn writer(client: Rc<Client>) {
     loop {
+        if client.aborted.get() {
+            return;
+        }
         if client.out.borrow().is_empty() {
-            if client.aborted.get() {
-                return;
-            }
             if client.ending.get() || client.gone.get() {
                 // SAFETY: the descriptor is the stream's, open while it lives.
                 unsafe { libc::shutdown(client.stream.as_raw_fd(), libc::SHUT_WR) };
@@ -173,13 +208,29 @@ async fn writer(client: Rc<Client>) {
             client.wake.notified().await;
             continue;
         }
-        if client.stream.writable().await.is_err() {
+        let deadline = match client.end_limit.get() {
+            Some((asked, limit)) if client.ending.get() => Some(asked.max(client.active_at.get()) + limit),
+            _ => None,
+        };
+        let writable = tokio::select! {
+            writable = client.stream.writable() => writable,
+            // More to write, or the end asked for or come.
+            () = client.wake.notified() => continue,
+            () = sleep_until(deadline) => {
+                client.abort();
+                continue;
+            }
+        };
+        if writable.is_err() {
             break;
         }
         let result = client.stream.try_write(&client.out.borrow());
         match result {
             Ok(n) => {
                 client.out.borrow_mut().drain(..n);
+                if n > 0 {
+                    client.active_at.set(Instant::now());
+                }
             }
             Err(e) if e.kind() == ErrorKind::WouldBlock => {}
             Err(_) => break,
@@ -187,6 +238,37 @@ async fn writer(client: Rc<Client>) {
     }
     client.gone.set(true);
     client.out.borrow_mut().clear();
+}
+
+/// Waits until `deadline`, or for ever.
+async fn sleep_until(deadline: Option<Instant>) {
+    match deadline {
+        Some(deadline) => tokio::time::sleep_until(deadline.into()).await,
+        None => std::future::pending().await,
+    }
+}
+
+/// `read` with a timeout that starts again wherever the writing side was
+/// active while it ran ([`Client::active_at`]): Idle after `idle` without
+/// a read or that. `drained` says the timeout armed after such a write.
+async fn read_or_idle(stream: &TcpStream, client: &Client, idle: Option<Duration>, mut drained: impl FnMut() -> Option<Duration>) -> Read {
+    let Some(mut idle) = idle else {
+        return read(stream, None).await;
+    };
+    let mut since = Instant::now();
+    loop {
+        let left = (since + idle).saturating_duration_since(Instant::now());
+        match read(stream, Some(left)).await {
+            Read::Idle if client.active_at.get() > since => {
+                since = client.active_at.get();
+                match drained() {
+                    Some(again) => idle = again,
+                    None => return read(stream, None).await,
+                }
+            }
+            other => return other,
+        }
+    }
 }
 
 /// What a read came to.
@@ -315,7 +397,7 @@ pub(crate) async fn connection(shared: Shared, stream: TcpStream, peer: SocketAd
                     client.write(&bytes);
                 }
                 http::Event::Close => {
-                    client.end();
+                    client.end_within(HTTP_IDLE);
                     return;
                 }
                 http::Event::Request(head) => {
@@ -406,8 +488,14 @@ pub(crate) async fn connection(shared: Shared, stream: TcpStream, peer: SocketAd
                 }
             },
             None => {
-                let read = read(&stream, Some(HTTP_IDLE)).await;
+                let read = read_or_idle(&stream, &client, Some(HTTP_IDLE), || Some(HTTP_IDLE)).await;
                 conn.set_date(&super::date_now());
+                if matches!(read, Read::Idle) && client.backed_up() {
+                    // uWS's onTimeout: `us_socket_close_now`, the rest of
+                    // the response dropped.
+                    client.abort();
+                    return;
+                }
                 events.extend(match read {
                     Read::Data(bytes) => conn.feed(&bytes),
                     Read::End | Read::Idle => conn.end(),
@@ -531,8 +619,9 @@ async fn websocket(shared: Shared, client: Rc<Client>, stream: Rc<TcpStream>, id
                 ws::WsEvent::Shutdown => client.end(),
                 ws::WsEvent::Close { .. } => closed(&shared, &client, id),
                 ws::WsEvent::End => {
+                    // `us_socket_close`: what waits is dropped.
                     closed(&shared, &client, id);
-                    client.end();
+                    client.abort();
                     return;
                 }
             }
@@ -541,8 +630,15 @@ async fn websocket(shared: Shared, client: Rc<Client>, stream: Rc<TcpStream>, id
                 events.extend(feed(&client, &[]));
             }
         }
-        let idle = client.socket.borrow().as_ref().and_then(ws::Socket::timeout_secs).map(|s| Duration::from_secs(u64::from(s)));
-        let more = match read(&stream, idle).await {
+        let timeout = |client: &Client| client.socket.borrow().as_ref().and_then(ws::Socket::timeout_secs).map(|s| Duration::from_secs(u64::from(s)));
+        let idle = timeout(&client);
+        let read = read_or_idle(&stream, &client, idle, || {
+            if let Some(socket) = client.socket.borrow_mut().as_mut() {
+                socket.drained();
+            }
+            timeout(&client)
+        });
+        let more = match read.await {
             Read::Data(bytes) => feed(&client, &bytes),
             Read::End => client.socket.borrow_mut().as_mut().map(ws::Socket::end).unwrap_or_default().into(),
             Read::Idle => client.socket.borrow_mut().as_mut().map(ws::Socket::on_timeout).unwrap_or_default().into(),

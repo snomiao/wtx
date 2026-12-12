@@ -2,7 +2,10 @@
 // answer to compare byte for byte (rs/parity/proof.sh runs this on Linux
 // and macOS, where the binary is the server):
 //
-//   node rs/parity/limits.mjs <the wtx binary>
+//   node rs/parity/limits.mjs [--only <check>,...] <the wtx binary>
+//
+// (`--ts` in the binary's place runs wtx.mjs under bun instead, to see
+// what bun itself holds; some bounds are not bun's, see "descriptors".)
 //
 // Each check starts the binary on 127.0.0.1 and a free port, in a
 // directory of its own under $TMPDIR, with WTX_PACKAGE_ROOT at a stand-in
@@ -29,6 +32,16 @@
 //   descriptors    under `ulimit -n 64`, 200 connections: under 30% of a
 //                  CPU while it cannot accept (bun spins at 100%), and it
 //                  answers once they are gone
+//   unread answers 20 clients that ask for a listing of 12 MB and read
+//                  none of it, staying connected (10 of them with
+//                  Connection: close): within 25 s each is closed (uWS's
+//                  timeout, 10 s without the socket taking any of it) and
+//                  what waited is let go; a client reading slowly, but
+//                  always some, gets all of it however long that takes
+//   unread messages 10 WebSockets that read none of a session's 30 MB of
+//                  output: within 150 s (the ping at 104 s, the close 16 s
+//                  later) each is closed and what waited is let go (32 MiB
+//                  held at most after: bun holds 26)
 //
 // Linux reads /proc; macOS asks ps and lsof.
 import { execFileSync, spawn } from "node:child_process";
@@ -36,12 +49,17 @@ import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-const binary = path.resolve(process.argv[2] ?? "");
-if (!process.argv[2] || !fs.existsSync(binary)) {
-  console.error("usage: limits.mjs <the wtx binary>");
+const argv = process.argv.slice(2);
+const only = argv[0] === "--only" ? argv.splice(0, 2)[1].split(",") : null;
+const ts = argv[0] === "--ts";
+const binary = ts ? null : path.resolve(argv[0] ?? "");
+if (!ts && (!argv[0] || !fs.existsSync(binary))) {
+  console.error("usage: limits.mjs [--only <check>,...] <the wtx binary | --ts>");
   process.exit(2);
 }
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const MiB = 1 << 20;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const work = fs.mkdtempSync(path.join(os.tmpdir(), "wtx-limits-"));
@@ -86,7 +104,9 @@ async function start({ fds } = {}) {
   const port = await freePort();
   const cwd = fs.mkdtempSync(path.join(work, "run-"));
   const env = { PATH: process.env.PATH, HOME: process.env.HOME, SHELL: "/bin/sh", TERM: "xterm-256color", LANG: "C.UTF-8", TMPDIR: cwd, TERMINAL_WS_PORT: String(port), WTX_PACKAGE_ROOT: standIn };
-  const [command, args] = fds ? ["/bin/sh", ["-c", `ulimit -n ${fds} && exec "$0"`, binary]] : [binary, []];
+  if (ts) delete env.WTX_PACKAGE_ROOT;
+  const server = ts ? ["bun", path.join(REPO, "wtx.mjs")] : [binary];
+  const [command, args] = fds ? ["/bin/sh", ["-c", `ulimit -n ${fds} && exec "$0" "$@"`, ...server]] : [server[0], server.slice(1)];
   const child = spawn(command, args, { cwd, env, stdio: ["ignore", "pipe", "pipe"] });
   let out = "";
   child.stdout.on("data", (chunk) => (out += chunk));
@@ -366,8 +386,108 @@ const checks = {
   ],
 };
 
+/** Waits up to `ms` for the server's descriptors to come down to `fds`. */
+async function released(server, fds, ms) {
+  const started = Date.now();
+  let now = server.stat();
+  while (now.fds > fds && Date.now() - started < ms) {
+    await sleep(500);
+    now = server.stat();
+  }
+  return { ...now, after: now.fds > fds ? null : (Date.now() - started) / 1000 };
+}
+
+checks["unread answers"] = async (server) => {
+  // 100 sessions whose cmd lists 120 kB: GET /sessions answers 12 MB,
+  // more than the system's buffers take.
+  const arg = "x".repeat(120000);
+  for (let i = 0; i < 100; i++) await http(server.port, "POST", `/sessions/s${i}`, JSON.stringify({ cmd: ["/bin/sh", "-c", "exec sleep 300", "sh", arg] }));
+  const size = (await http(server.port, "GET", "/sessions")).body.length;
+  // A client that reads 64 kB at most every 100 ms: all of it, in some 20 s.
+  const slow = await new Promise((resolve) => {
+    const socket = net.connect(server.port, "127.0.0.1");
+    const started = Date.now();
+    let head = null;
+    let body = 0;
+    let buffered = Buffer.alloc(0);
+    socket.on("error", () => {});
+    socket.on("readable", () => {});
+    socket.write("GET /sessions HTTP/1.1\r\nHost: x\r\n\r\n");
+    const timer = setInterval(() => {
+      const chunk = socket.read();
+      if (chunk) {
+        if (head === null) {
+          buffered = Buffer.concat([buffered, chunk]);
+          const end = buffered.indexOf("\r\n\r\n");
+          if (end >= 0) {
+            head = buffered.subarray(0, end).toString("latin1");
+            body = buffered.length - end - 4;
+          }
+        } else {
+          body += chunk.length;
+        }
+      }
+      const length = Number(/content-length: *([0-9]+)/i.exec(head ?? "")?.[1] ?? -1);
+      if (body === length || socket.destroyed || Date.now() - started > 90000) {
+        clearInterval(timer);
+        socket.destroy();
+        resolve({ body, length, ms: Date.now() - started });
+      }
+    }, 100);
+  });
+  const base = server.stat();
+  const sockets = [];
+  for (let i = 0; i < 20; i++) {
+    const socket = net.connect(server.port, "127.0.0.1");
+    socket.pause();
+    socket.on("error", () => {});
+    socket.write(`GET /sessions HTTP/1.1\r\nHost: x\r\n${i % 2 ? "Connection: close\r\n" : ""}\r\n`);
+    sockets.push(socket);
+  }
+  await sleep(3000);
+  const held = server.stat();
+  const end = await released(server, base.fds, 25000);
+  await sleep(1000);
+  const after = server.stat();
+  for (const socket of sockets) socket.destroy();
+  const mb = (bytes) => (bytes / 1e6).toFixed(1);
+  const said =
+    `20 clients reading none of ${mb(size)} MB: after 3 s +${held.fds - base.fds} descriptors and +${(held.rss - base.rss).toFixed(0)} MiB; ` +
+    `${end.after === null ? "still open after 25 s" : `all closed after ${(3 + end.after).toFixed(1)} s`}, then +${after.fds - base.fds} descriptors and +${(after.rss - base.rss).toFixed(1)} MiB; ` +
+    `a slow reader got ${mb(slow.body)} of ${mb(slow.length)} MB in ${(slow.ms / 1000).toFixed(1)} s`;
+  const ok = end.after !== null && after.fds <= base.fds && after.rss - base.rss <= 16 && slow.body === size && slow.length === size;
+  return ok ? { said } : { failed: said };
+};
+
+checks["unread messages"] = async (server) => {
+  // A session that prints 30 MB once 10 WebSockets are on it, which read
+  // none of it: more than the system's buffers take, so that up to 16 MiB
+  // (backpressureLimit) waits for each.
+  await http(server.port, "POST", "/sessions/k", JSON.stringify({ cmd: ["/bin/sh", "-c", "stty raw -echo; sleep 3; head -c 30000000 /dev/zero | tr '\\0' x; exec sleep 300"] }));
+  const base = server.stat();
+  const sockets = [];
+  for (let i = 0; i < 10; i++) {
+    const socket = await webSocket(server.port, "?session=k");
+    socket.pause();
+    socket.on("error", () => {});
+    sockets.push(socket);
+  }
+  await sleep(10000);
+  const held = server.stat();
+  const end = await released(server, base.fds, 150000);
+  await sleep(1000);
+  const after = server.stat();
+  for (const socket of sockets) socket.destroy();
+  const said =
+    `10 WebSockets reading none of 30 MB: after 10 s +${held.fds - base.fds} descriptors and +${(held.rss - base.rss).toFixed(0)} MiB; ` +
+    `${end.after === null ? "still open after 160 s" : `all closed after ${(10 + end.after).toFixed(0)} s`}, then +${after.fds - base.fds} descriptors and +${(after.rss - base.rss).toFixed(1)} MiB`;
+  const ok = end.after !== null && after.fds <= base.fds && after.rss - base.rss <= 32;
+  return ok ? { said } : { failed: said };
+};
+
 let failed = 0;
 for (const [name, check] of Object.entries(checks)) {
+  if (only && !only.includes(name)) continue;
   const [options, run] = Array.isArray(check) ? check : [{}, check];
   let result;
   let server;

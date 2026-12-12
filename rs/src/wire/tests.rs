@@ -321,6 +321,8 @@ impl Replay {
         let (frame, sent) = self.socket().send(payload, opcode, 0);
         if let Some(frame) = frame {
             self.out.extend(frame);
+            // Written out whole, as the socket here takes everything.
+            self.socket().sent();
         }
         self.seen.push(json!(["sent", sent]));
     }

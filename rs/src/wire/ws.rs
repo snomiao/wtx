@@ -56,13 +56,17 @@
 //! ## Idle timeout
 //!
 //! 120 seconds with pings is uWS's (104, 16): after 104 seconds without a
-//! read (or a send), the server sends a ping (`\x89\x00`); 16 seconds later,
-//! still without one, it closes the connection without a close frame and
-//! `close` runs with 1006 and `WebSocket timed out from inactivity`. After
-//! the server's close frame the connection gets 16 seconds. uSockets counts
-//! timeouts in 4-second ticks, so they fire up to 4 seconds late.
-//! [`Socket::timeout_secs`] says which is armed, [`Socket::on_timeout`] is
-//! its firing.
+//! read, a send written out whole ([`Socket::sent`]: bun sets
+//! `resetIdleTimeoutOnSend`, and uWS resets only on a send without
+//! backpressure) or a write that drained some of what waited
+//! ([`Socket::drained`]), the server sends a ping (`\x89\x00`); 16 seconds
+//! later, still without one, it closes the connection without a close frame
+//! and `close` runs with 1006 and `WebSocket timed out from inactivity`.
+//! After the server's close frame the connection gets 16 seconds (again
+//! from each such write). uSockets counts timeouts in 4-second ticks, so
+//! they fire up to 4 seconds late. [`Socket::timeout_secs`] says which is
+//! armed, [`Socket::on_timeout`] is its firing; the connection closes then
+//! at once ([`WsEvent::End`]), what waits to be written dropped.
 
 /// `maxPayloadLength`: the largest message read.
 pub const MAX_PAYLOAD_LENGTH: u64 = 16 * 1024 * 1024;
@@ -606,9 +610,17 @@ impl Socket {
         if buffered > MAX_BACKPRESSURE {
             return (None, 0);
         }
-        self.timer = Some(IDLE_TIMEOUT.0);
-        self.timed_out = false;
         (Some(frame(opcode, payload)), payload.len() as i64)
+    }
+
+    /// A frame of `send` written out whole (uWS's SUCCESS): the timeout
+    /// starts again (`resetIdleTimeoutOnSend`). One that waits behind
+    /// others (BACKPRESSURE) does not.
+    pub fn sent(&mut self) {
+        if !self.ended && !self.shutting_down {
+            self.timer = Some(IDLE_TIMEOUT.0);
+            self.timed_out = false;
+        }
     }
 
     /// `ws.close(code, reason)`, `code` as JavaScript's ToInt32 of it (1000
@@ -652,6 +664,20 @@ impl Socket {
     pub fn end(&mut self) -> Vec<WsEvent> {
         self.end_connection(String::new());
         std::mem::take(&mut self.events)
+    }
+
+    /// `onWritable` where the socket took some of what waited: the timeout
+    /// starts again, the ping one while the server's close is under way.
+    pub fn drained(&mut self) {
+        if self.ended {
+            return;
+        }
+        if self.shutting_down {
+            self.timer = Some(IDLE_TIMEOUT.1);
+        } else {
+            self.timer = Some(IDLE_TIMEOUT.0);
+            self.timed_out = false;
+        }
     }
 
     /// The armed timeout fired: the first sends a ping and arms the second,
@@ -756,5 +782,25 @@ mod tests {
         s.on_timeout();
         s.feed(&masked(PONG, b"", true));
         assert_eq!(s.timeout_secs(), Some(104));
+        // A send that went out whole, or a write that drained some of what
+        // waited, starts it again; a send behind others does not.
+        let mut s = Socket::new();
+        s.on_timeout();
+        assert!(s.send(b"x", TEXT, 0).0.is_some());
+        assert_eq!(s.timeout_secs(), Some(16));
+        s.sent();
+        assert_eq!(s.timeout_secs(), Some(104));
+        s.on_timeout();
+        s.drained();
+        assert_eq!(s.timeout_secs(), Some(104));
+        assert_eq!(s.on_timeout(), vec![WsEvent::Write(vec![0x89, 0])]);
+        // After the server's close frame: 16 seconds, from such a write too.
+        let mut s = Socket::new();
+        s.close(1000, "");
+        assert_eq!(s.timeout_secs(), Some(16));
+        s.drained();
+        s.sent();
+        assert_eq!(s.timeout_secs(), Some(16));
+        assert_eq!(s.on_timeout(), vec![WsEvent::End]);
     }
 }
