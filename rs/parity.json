@@ -12,22 +12,22 @@
    "handback": "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)"
   },
   {
-   "name": "start: --help starts the server like no arguments",
+   "name": "start: --help prints the usage and exits",
    "args": [
     "--help"
    ],
    "env": {
-    "PARITY_STEPS": "[{\"http\":\"GET /sessions\"}]"
+    "PARITY_STEPS": "[]"
    },
    "handback": "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)"
   },
   {
-   "name": "start: --version starts the server like no arguments",
+   "name": "start: --version prints the version and exits",
    "args": [
     "--version"
    ],
    "env": {
-    "PARITY_STEPS": "[{\"http\":\"GET /sessions\"}]"
+    "PARITY_STEPS": "[]"
    },
    "handback": "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)"
   },
@@ -263,7 +263,7 @@
    "name": "http: bun's error page in production (NODE_ENV)",
    "args": [],
    "env": {
-    "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":\"null\"},{\"http\":\"GET /sessions\"}]",
+    "PARITY_STEPS": "[{\"http\":\"DELETE /sessions/%ZZ\"},{\"http\":\"GET /sessions\"}]",
     "NODE_ENV": "production"
    },
    "handback": "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)"
@@ -304,7 +304,7 @@
    "name": "create: no body runs $SHELL in the server's directory",
    "args": [],
    "env": {
-    "PARITY_STEPS": "[{\"http\":\"POST /sessions/sh\"},{\"wait\":\"sh\",\"contains\":\"fake shell\"},{\"http\":\"GET /sessions/sh/buffer\"},{\"http\":\"GET /sessions\"}]",
+    "PARITY_STEPS": "[{\"http\":\"POST /sessions/sh\"},{\"wait\":\"sh\",\"contains\":\"\\r\\n\"},{\"http\":\"GET /sessions/sh/buffer\"},{\"http\":\"GET /sessions\"}]",
     "SHELL": "<ROOT>/fake-shell"
    },
    "setup": [
@@ -319,7 +319,7 @@
    "name": "create: a body that is not JSON counts as none",
    "args": [],
    "env": {
-    "PARITY_STEPS": "[{\"http\":\"POST /sessions/sh\",\"body\":\"hello\"},{\"wait\":\"sh\",\"contains\":\"fake shell\"},{\"http\":\"GET /sessions\"}]",
+    "PARITY_STEPS": "[{\"http\":\"POST /sessions/sh\",\"body\":\"hello\"},{\"wait\":\"sh\",\"contains\":\"\\r\\n\"},{\"http\":\"GET /sessions\"}]",
     "SHELL": "<ROOT>/fake-shell"
    },
    "setup": [
@@ -334,7 +334,7 @@
    "name": "create: an empty cmd, or one that is not a list, runs $SHELL",
    "args": [],
    "env": {
-    "PARITY_STEPS": "[{\"http\":\"POST /sessions/a\",\"body\":{\"cmd\":[]}},{\"http\":\"POST /sessions/b\",\"body\":{\"cmd\":\"ls\"}},{\"http\":\"POST /sessions/c\",\"body\":[]},{\"http\":\"POST /sessions/d\",\"body\":7},{\"wait\":\"a\",\"contains\":\"fake shell\"},{\"wait\":\"b\",\"contains\":\"fake shell\"},{\"wait\":\"c\",\"contains\":\"fake shell\"},{\"wait\":\"d\",\"contains\":\"fake shell\"},{\"http\":\"GET /sessions\"}]",
+    "PARITY_STEPS": "[{\"http\":\"POST /sessions/a\",\"body\":{\"cmd\":[]}},{\"http\":\"POST /sessions/b\",\"body\":{\"cmd\":\"ls\"}},{\"http\":\"POST /sessions/c\",\"body\":[]},{\"http\":\"POST /sessions/d\",\"body\":7},{\"wait\":\"a\",\"contains\":\"\\r\\n\"},{\"wait\":\"b\",\"contains\":\"\\r\\n\"},{\"wait\":\"c\",\"contains\":\"\\r\\n\"},{\"wait\":\"d\",\"contains\":\"\\r\\n\"},{\"http\":\"GET /sessions\"}]",
     "SHELL": "<ROOT>/fake-shell"
    },
    "setup": [
@@ -358,15 +358,22 @@
    "handback": "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)"
   },
   {
-   "name": "create: a body of null (bun's error page)",
+   "name": "create: a body of null takes the defaults",
    "args": [],
    "env": {
-    "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":\"null\"},{\"http\":\"GET /sessions\"}]"
+    "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":\"null\"},{\"wait\":\"k\",\"contains\":\"\\r\\n\"},{\"http\":\"GET /sessions\"}]",
+    "SHELL": "<ROOT>/fake-shell"
+   },
+   "setup": [
+    "cp \"<REPO>/rs/parity/fake-shell.sh\" \"<ROOT>/fake-shell\" && chmod +x \"<ROOT>/fake-shell\""
+   ],
+   "skip": {
+    "win32": "$SHELL is a #! script, which Windows does not start"
    },
    "handback": "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)"
   },
   {
-   "name": "create: a command that does not exist (bun's error page)",
+   "name": "create: a command that does not exist answers 500",
    "args": [],
    "env": {
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<ROOT>/no-such-program\"]}},{\"http\":\"GET /sessions\"}]"
@@ -406,10 +413,18 @@
    "handback": "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)"
   },
   {
-   "name": "create: cols that is not a number (bun's error page)",
+   "name": "create: cols that is not a number is refused (400)",
    "args": [],
    "env": {
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"cols\":\"abc\"}},{\"http\":\"GET /sessions\"}]"
+   },
+   "handback": "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)"
+  },
+  {
+   "name": "create: rows that a PTY cannot have are refused (400)",
+   "args": [],
+   "env": {
+    "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"rows\":65536}},{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"void 0; setTimeout(() => {}, 30000)\"],\"rows\":{\"n\":1}}},{\"http\":\"GET /sessions\"}]"
    },
    "handback": "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)"
   },
@@ -916,17 +931,22 @@
    "handback": "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)"
   },
   {
-   "name": "ws: cols that is not a number ends the server",
+   "name": "ws: cols that is not a number is refused, and the server keeps running",
    "args": [],
    "env": {
-    "PARITY_STEPS": "[{\"ws\":\"?cwd=<CWD>&cols=abc\"},{\"recv\":\"a\",\"until\":\"close\",\"timeout\":3000},{\"until\":\"end\"}]",
-    "SHELL": "<ROOT>/fake-shell"
+    "PARITY_STEPS": "[{\"ws\":\"?cwd=<CWD>/never&cols=abc\"},{\"recv\":\"a\",\"until\":\"close\"},{\"ws\":\"?cwd=<CWD>&rows=\",\"name\":\"b\"},{\"recv\":\"b\",\"until\":\"close\"},{\"ws\":\"?cwd=<CWD>&cols=2147483648\",\"name\":\"c\"},{\"recv\":\"c\",\"until\":\"close\"},{\"http\":\"GET /sessions\"}]"
    },
-   "setup": [
-    "cp \"<REPO>/rs/parity/fake-shell.sh\" \"<ROOT>/fake-shell\" && chmod +x \"<ROOT>/fake-shell\""
+   "after": [
+    "ls"
    ],
-   "skip": {
-    "win32": "$SHELL is a #! script, which Windows does not start"
+   "handback": "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)"
+  },
+  {
+   "name": "ws: a $SHELL that cannot be started is said, and the server keeps running",
+   "args": [],
+   "env": {
+    "PARITY_STEPS": "[{\"ws\":\"?cwd=<CWD>\"},{\"recv\":\"a\",\"until\":\"close\"},{\"http\":\"GET /sessions\"}]",
+    "SHELL": "<ROOT>/no-such-shell"
    },
    "handback": "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)"
   },
@@ -1066,7 +1086,7 @@
    "handback": "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)"
   },
   {
-   "name": "env: every variable of the server reaches a session, wtx's own on top",
+   "name": "env: only the allowed variables of the server reach a session, wtx's own on top",
    "args": [],
    "env": {
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"/bin/sh\",\"-c\",\"sleep 0.3; stty -onlcr; env | LC_ALL=C sort | grep -v -e '^_=' -e '^SHLVL=' -e '^PWD=' -e '^OLDPWD='; echo END; exec sleep 30\"]}},{\"wait\":\"k\",\"contains\":\"END\\n\"},{\"http\":\"GET /sessions/k/buffer\"}]",
@@ -3042,7 +3062,7 @@
    "name": "v-start: TERMINAL_WS_PORT 0 listens somewhere",
    "args": [],
    "env": {
-    "PARITY_STEPS": "[]",
+    "PARITY_STEPS": "[{\"http\":\"GET /sessions\"}]",
     "TERMINAL_WS_PORT": "0"
    },
    "handback": "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)"
@@ -3441,7 +3461,7 @@
    "handback": "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)"
   },
   {
-   "name": "v-install: second run, the user's own WTX_PACKAGE_ROOT reaches a session",
+   "name": "v-install: second run, the user's own WTX_PACKAGE_ROOT and a session",
    "args": [],
    "env": {
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"/bin/sh\",\"-c\",\"sleep 0.3; stty -onlcr; /usr/bin/env; echo END; exec sleep 30\"]}},{\"wait\":\"k\",\"contains\":\"END\\n\"},{\"http\":\"GET /sessions/k/buffer\"}]",

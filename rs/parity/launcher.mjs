@@ -100,10 +100,10 @@
 //
 // Where a run through the launcher does not do what wtx.mjs does, as
 // rustify documents it, the difference itself is asserted, so that a bun or
-// a launcher that changes it is noticed:
-//   - the user's own WTX_PACKAGE_ROOT: the launcher sets the variable to the
-//     package's directory over it, and the binary takes that out, so the
-//     session lacks it (every system; the binary run by itself passes it on);
+// a launcher that changes it is noticed. (The user's own WTX_PACKAGE_ROOT,
+// which the launcher sets to the package's directory and the binary takes
+// out, made one until wtx kept every variable off its allow-list out of the
+// sessions, with bun-pty 0.6: no session gets it now.)
 //   - a preload that sets NODE_ENV, on Windows: bun writes it into the
 //     launcher's own environment, which launcher v3 reads there, so
 //     wtx.mjs's bun starts with it and reads .env.production, where wtx.mjs
@@ -135,8 +135,8 @@
 // The package managers and every run get an environment made here, not this
 // script's: PATH and, on Windows, the system's own variables; a home
 // directory of their own (HOME, USERPROFILE, APPDATA, LOCALAPPDATA), and a
-// temp directory of their own. A session may hold more than that: on
-// Windows, bun-pty adds the variables the user has set for good (the
+// temp directory of their own. A session could hold more than that: on
+// Windows, bun-pty 0.4 added the variables the user has set for good (the
 // registry's), for wtx.mjs as for the binary. So where a session's
 // environment differs, only the names are printed, and a value only where
 // it is one this script wrote. npm is the npm on PATH (on Windows the
@@ -418,13 +418,17 @@ async function install(installer, dir) {
 }
 
 /** Whether the installed command still starts the launcher: on Linux and macOS whether the
- *  package's rustify/wtx is still a script, on Windows whether the shim does not start the native
- *  copy beside it (rustify\wtx.exe) yet. */
+ *  package's rustify/wtx is still a script, on Windows whether the shim does not start a native
+ *  copy yet. That copy is beside the launcher (rustify\wtx.exe), as bun's shim names it; under npm
+ *  rustify's launcher v5 and later keep it in the commands directory instead, and write a short cut
+ *  in front of npm's wtx.cmd that names it (its `rustify-file=` line) and starts it, before the
+ *  `:own_rustify` label where npm's own script goes on. */
 function startsLauncher(installed) {
   if (!isWindows) return fs.readFileSync(path.join(installed.pkg, "rustify", "wtx")).subarray(0, 2).toString("latin1") === "#!";
   const shim = fs.readFileSync(installed.shim);
   const text = installed.shim.endsWith(".bunx") ? shim.toString("utf16le") : shim.toString("utf8");
-  return !/rustify[\\/]wtx\.exe/i.test(text);
+  if (/rustify[\\/]wtx\.exe/i.test(text)) return false;
+  return !(/rustify-file=.*[\\/]wtx\.exe\r?$/im.test(text) && /\r?\n:own_rustify\r?\n/.test(text));
 }
 
 /** What pnpm's shim on Linux and macOS hands to a runtime: `exec bun "<file>"`, as its text says. */
@@ -755,19 +759,14 @@ const scenarios = [
     reach: listedIn(ENV_FILE, ["extra.env"]),
   },
   {
+    // No session gets it (it is not on the allow-list), whether the launcher
+    // set its own value over it or not.
     name: "the user's own WTX_PACKAGE_ROOT, naming another directory",
     dotenv: ENV,
     env: (d) => {
       fs.mkdirSync(path.join(d, "other"), { recursive: true });
       return { WTX_PACKAGE_ROOT: path.join(d, "other") };
     },
-    ownRoot: true,
-    launcher: () => ({
-      names: ["WTX_PACKAGE_ROOT"],
-      check: (want, got) =>
-        want.has("WTX_PACKAGE_ROOT") && !got.has("WTX_PACKAGE_ROOT") ? [] : [`WTX_PACKAGE_ROOT: wtx.mjs ${shown(want, "WTX_PACKAGE_ROOT")}, here ${shown(got, "WTX_PACKAGE_ROOT")}, where rustify's launcher sets its own value, which the binary takes out`],
-      says: "on a run through the launcher the session lacks the user's WTX_PACKAGE_ROOT: the launcher set the package's directory over it, and the binary took that out",
-    }),
   },
   { name: "a bunfig.toml preload that sets a long process.title", dotenv: ENV, files: bunfig((name) => `${SETS(name)}process.title = "t".repeat(4000);\n`) },
   // The verifier's (2026-11-28): a launcher that reads nothing without process.versions.bun, or
@@ -792,8 +791,8 @@ const variables = (envText) =>
   );
 
 // The values this script writes: the only ones it prints. A session can also
-// hold variables of the machine's own (on Windows, bun-pty adds the user's
-// persistent ones), whose values stay unseen.
+// hold variables of the machine's own on the allow-list, whose values stay
+// unseen.
 const WRITTEN = new Set(["mine", "exported", "allowed", "1", "production", "staging", "127.0.0.1", "<PORT>", ...scenarios.flatMap((s) => Object.values(s.dotenv).flatMap(Object.values))]);
 const shown = (vars, name) => {
   if (!vars.has(name)) return "not set";
@@ -823,16 +822,18 @@ function leaks(vars, scenario) {
 }
 
 /** What wtx.mjs run directly is meant to give a session: of the .env files exactly the entries the
- *  scenario expects, nothing that leaks, the user's own variables, and WTX_PACKAGE_ROOT only where
- *  the user set it. (What a preload sets in process.env is not held against it: on Windows bun
+ *  scenario expects, nothing that leaks, and of the user's own variables those on the allow-list. (What a preload sets in process.env is not held against it: on Windows bun
  *  writes that into the process's own environment too, which every session gets, under wtx.mjs as
  *  well; it is printed.) */
 function directProblems(vars, scenario) {
   const problems = leaks(vars, scenario);
   const [got, want] = [reachedOf(vars, scenario), [...scenario.reach].sort()];
   if (got.join() !== want.join()) problems.push(`got of the .env files ${list(got)}, not ${list(want)}`);
-  if (!scenario.empty) for (const name of ["USER_OWN", "LC_USER_OWN"]) if (vars.get(name) !== "mine") problems.push(`has ${name} ${shown(vars, name)}, not "mine"`);
-  if (Boolean(scenario.ownRoot) !== vars.has("WTX_PACKAGE_ROOT")) problems.push(`has WTX_PACKAGE_ROOT ${shown(vars, "WTX_PACKAGE_ROOT")}`);
+  // The user's own variables: of them only what the allow-list names (a
+  // session gets nothing else of the server's environment, since wtx's
+  // bun-pty 0.6), and never WTX_PACKAGE_ROOT, the user's or the launcher's.
+  if (!scenario.empty && vars.get("LC_USER_OWN") !== "mine") problems.push(`has LC_USER_OWN ${shown(vars, "LC_USER_OWN")}, not "mine"`);
+  for (const name of ["USER_OWN", "WTX_PACKAGE_ROOT"]) if (vars.has(name)) problems.push(`has ${name} ${shown(vars, name)}, which is not on the allow-list`);
   return problems;
 }
 

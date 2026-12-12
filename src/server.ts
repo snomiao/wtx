@@ -116,6 +116,8 @@ const PORT = parseInt(process.env.TERMINAL_WS_PORT ?? "3004");
 const ACCESS_KEY = process.env.TERMINAL_ACCESS_KEY ?? "";
 const MIN_COLS = 10;
 const MIN_ROWS = 2;
+/** A PTY's size is two unsigned 16-bit numbers: nothing larger can be had. */
+const MAX_SIZE = 65535;
 const MAX_BUFFER_BYTES = 1024 * 1024; // 1MB replay buffer
 
 // --- PTY abstraction ---
@@ -125,6 +127,7 @@ interface PtyHandle {
   resize(cols: number, rows: number): void;
   kill(): void;
   onData(cb: (data: Uint8Array) => void): void;
+  /** Once, after all the program's output (see spawnPty). */
   onExit(cb: () => void): void;
 }
 
@@ -132,7 +135,11 @@ interface PtyHandle {
  * Allow-list of environment variables that may be inherited by user-facing
  * PTY sessions. Anything not on this list (by exact name OR by prefix) is
  * dropped before spawning a shell, so secrets loaded into the terminal-ws
- * process from .env / .env.local cannot leak.
+ * process from .env / .env.local cannot leak, and neither can those of the
+ * environment the server was started with (TERMINAL_ACCESS_KEY, tokens).
+ * What spawnPty hands bun-pty is a session's whole environment: bun-pty 0.5
+ * and later start the program with that map alone (0.4 put it on top of
+ * the server's own environment, so the list kept nothing out).
  *
  * If you add a variable to .env that genuinely needs to reach user shells,
  * add its name (or a safe prefix) here AND mirror the change in
@@ -214,6 +221,14 @@ const ALLOW_ENV_NAMES = new Set<string>([
   "PROCESSOR_IDENTIFIER",
   "PROCESSOR_LEVEL",
   "PROCESSOR_REVISION",
+  // More of Windows' own, which programs read now that a session gets only
+  // what this list lets through: no credentials among them.
+  "ALLUSERSPROFILE",
+  "PUBLIC",
+  "CommonProgramFiles",
+  "CommonProgramFiles(x86)",
+  "CommonProgramW6432",
+  "PSModulePath",
   // Codehost own ports/config that the shell might want to display in prompts
   "CODEHOST",
   "CODEHOST_ROOT",
@@ -236,10 +251,20 @@ const ALLOW_ENV_PREFIXES = [
   "SSH_", // SSH_CLIENT, SSH_CONNECTION, SSH_TTY (already covers SSH_AUTH_SOCK)
 ];
 
-function scrubSecrets(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  const out: NodeJS.ProcessEnv = {};
+// Windows treats the names of variables without regard to case (its PATH is
+// `Path`, WINDIR is `windir`), and so does the list there.
+const ALLOW_ENV_NAMES_ANY_CASE = new Set([...ALLOW_ENV_NAMES].map((name) => name.toUpperCase()));
+const ALLOW_ENV_PREFIXES_ANY_CASE = ALLOW_ENV_PREFIXES.map((prefix) => prefix.toUpperCase());
+
+function scrubSecrets(env: NodeJS.ProcessEnv, platform: string = process.platform): Record<string, string> {
+  const anyCase = platform === "win32";
+  const names = anyCase ? ALLOW_ENV_NAMES_ANY_CASE : ALLOW_ENV_NAMES;
+  const prefixes = anyCase ? ALLOW_ENV_PREFIXES_ANY_CASE : ALLOW_ENV_PREFIXES;
+  const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(env)) {
-    if (ALLOW_ENV_NAMES.has(k) || ALLOW_ENV_PREFIXES.some((p) => k.startsWith(p))) {
+    if (v === undefined) continue;
+    const name = anyCase ? k.toUpperCase() : k;
+    if (names.has(name) || prefixes.some((p) => name.startsWith(p))) {
       out[k] = v;
     }
   }
@@ -277,6 +302,15 @@ function spawnPty(
     },
   });
 
+  // bun-pty keeps what the program writes before anyone listens and hands it
+  // to the first onData listener in a microtask (0.6.1 and later; before, it
+  // was lost). Its read loop can see that output and the program's end in
+  // one go, and then reports the end first: so the end of a program that
+  // ended by itself is passed on in a microtask too, after that output.
+  // A kill is reported at once, as bun-pty does it. And bun-pty reports an
+  // end again when a program that had ended is killed (DELETE, or a new
+  // session under its key): passed on once.
+  let killed = false;
   return {
     write(data) {
       pty.write(typeof data === "string" ? data : new TextDecoder().decode(data));
@@ -285,13 +319,20 @@ function spawnPty(
       pty.resize(cols, rows);
     },
     kill() {
+      killed = true;
       pty.kill();
     },
     onData(cb) {
       pty.onData((str: string) => cb(new TextEncoder().encode(str)));
     },
     onExit(cb) {
-      pty.onExit(cb);
+      let ended = false;
+      pty.onExit(() => {
+        if (ended) return;
+        ended = true;
+        if (killed) cb();
+        else queueMicrotask(cb);
+      });
     },
   };
 }
@@ -426,6 +467,18 @@ function validateCwd(raw: string | null): string {
   return resolved;
 }
 
+/**
+ * A size for a new session, or null where it is no number or larger than a
+ * PTY takes: bun-pty cannot start a program at such a size (`cols=abc`, an
+ * empty `cols=`, `cols=2147483648`), and a WebSocket's open handler that
+ * throws ends the whole server. Below the least it is raised to it, as
+ * before.
+ */
+function sessionSize(value: number, min: number): number | null {
+  if (!Number.isFinite(value) || value > MAX_SIZE) return null;
+  return Math.max(min, value);
+}
+
 // --- Size negotiation across attached clients ---
 
 export interface TermSize {
@@ -498,6 +551,13 @@ function applyResize(sessionKey: string) {
 // --- WebSocket server ---
 
 type WSData = { url: string };
+
+/** Turns a WebSocket away: says why in red, and closes it (1008: policy). */
+function refuse(ws: ServerWebSocket<WSData>, msg: string, code = 1008, reason = msg) {
+  console.error(`[term] rejecting connection: ${msg}`);
+  ws.send(new TextEncoder().encode(`\x1b[31m${msg}\x1b[0m\r\n`));
+  ws.close(code, reason);
+}
 
 export function startTerminalWS() {
   const server = Bun.serve<WSData>({
@@ -609,8 +669,12 @@ export function startTerminalWS() {
         const session = sessions.get(decodeURIComponent(gitMatch[1]));
         if (!session) return new Response("session not found", { status: 404 });
         const cwd = session.cwd;
+        // git runs what the session's repository configures (core.fsmonitor),
+        // and the session can write that: so git gets no more of the server's
+        // environment than the session does.
+        const env = scrubSecrets(process.env);
         const git = (...args: string[]) =>
-          Bun.spawn(["git", "-C", cwd, ...args], { stdout: "pipe", stderr: "pipe" });
+          Bun.spawn(["git", "-C", cwd, ...args], { env, stdout: "pipe", stderr: "pipe" });
         const [branchProc, porcelainProc, abProc] = [
           git("branch", "--show-current"),
           git("status", "--porcelain"),
@@ -657,7 +721,8 @@ export function startTerminalWS() {
         if (req.method === "POST") {
           let body: { cmd?: string[]; cwd?: string; cols?: number; rows?: number } = {};
           try {
-            body = (await req.json()) as typeof body;
+            // A body of `null` falls back to the defaults too.
+            body = ((await req.json()) ?? {}) as typeof body;
           } catch {
             // empty/non-JSON body is OK — fall back to defaults
           }
@@ -665,8 +730,13 @@ export function startTerminalWS() {
             Array.isArray(body.cmd) && body.cmd.length > 0
               ? body.cmd
               : [process.env.SHELL || "bash"];
-          const cols = Math.max(MIN_COLS, body.cols ?? 80);
-          const rows = Math.max(MIN_ROWS, body.rows ?? 24);
+          // A number, or what Math.max made a number of before ("100", true).
+          const cols = sessionSize(Number(body.cols ?? 80), MIN_COLS);
+          const rows = sessionSize(Number(body.rows ?? 24), MIN_ROWS);
+          if (cols === null || rows === null) {
+            const name = cols === null ? "cols" : "rows";
+            return new Response(`invalid ${name}: ${JSON.stringify(body[name])}`, { status: 400 });
+          }
           let cwd: string;
           try {
             cwd = validateCwd(body.cwd ?? process.env.WTX_DEFAULT_CWD ?? process.cwd());
@@ -675,7 +745,13 @@ export function startTerminalWS() {
               status: 400,
             });
           }
-          createSession(key, cmd, cols, rows, cwd);
+          try {
+            createSession(key, cmd, cols, rows, cwd);
+          } catch (err) {
+            const msg = `could not start ${cmd[0]}: ${err instanceof Error ? err.message : String(err)}`;
+            console.error(`[term] ${msg}`);
+            return new Response(msg, { status: 500 });
+          }
           return Response.json({ key, cmd, cwd, cols, rows }, { status: 201 });
         }
         if (req.method === "DELETE") {
@@ -698,8 +774,15 @@ export function startTerminalWS() {
         const url = new URL(ws.data.url, `http://localhost:${PORT}`);
         const params = url.searchParams;
 
-        const cols = Math.max(MIN_COLS, parseInt(params.get("cols") ?? "80"));
-        const rows = Math.max(MIN_ROWS, parseInt(params.get("rows") ?? "24"));
+        // parseInt, as before: `100abc` is 100. What is no size is refused
+        // before anything else is done.
+        const cols = sessionSize(parseInt(params.get("cols") ?? "80"), MIN_COLS);
+        const rows = sessionSize(parseInt(params.get("rows") ?? "24"), MIN_ROWS);
+        if (cols === null || rows === null) {
+          const name = cols === null ? "cols" : "rows";
+          refuse(ws, `invalid ${name}: ${JSON.stringify(params.get(name))}`);
+          return;
+        }
 
         // ?session= attaches to a named session (e.g. agent-123)
         // ?cwd= creates/attaches to a cwd-based session
@@ -711,10 +794,7 @@ export function startTerminalWS() {
           try {
             cwd = validateCwd(params.get("cwd"));
           } catch (err) {
-            const msg = err instanceof Error ? err.message : String(err);
-            console.error(`[term] rejecting connection: ${msg}`);
-            ws.send(new TextEncoder().encode(`\x1b[31m${msg}\x1b[0m\r\n`));
-            ws.close(1008, msg);
+            refuse(ws, err instanceof Error ? err.message : String(err));
             return;
           }
         }
@@ -743,7 +823,14 @@ export function startTerminalWS() {
           }
           // Create new shell session for this cwd
           const shell = process.env.SHELL || "bash";
-          session = createSession(sessionKey, [shell], cols, rows, cwd);
+          try {
+            session = createSession(sessionKey, [shell], cols, rows, cwd);
+          } catch (err) {
+            // A $SHELL that cannot be started; thrown here, it would end the server.
+            const msg = `could not start ${shell}: ${err instanceof Error ? err.message : String(err)}`;
+            refuse(ws, msg, 1011, "could not start the session");
+            return;
+          }
         }
 
         // Add client to session
@@ -810,7 +897,8 @@ export function startTerminalWS() {
     },
   });
 
-  console.log(`Terminal WS server listening on port ${PORT}`);
+  // The port bound: TERMINAL_WS_PORT=0 lets the system pick one.
+  console.log(`Terminal WS server listening on port ${server.port}`);
   return server;
 }
 

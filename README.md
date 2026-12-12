@@ -19,8 +19,17 @@ startTerminalWS(); // listens on TERMINAL_WS_PORT (default 3004)
 ## CLI usage
 
 ```sh
-bunx wtx   # or: bun ./node_modules/wtx/src/cli.ts
+bunx wtx             # or: bun ./node_modules/wtx/src/cli.ts
+bunx wtx --help      # what it reads from the environment
+bunx wtx --version
 ```
+
+A session's program gets only the variables of the server's environment that
+the allow-list in `src/server.ts` names (`ALLOW_ENV_NAMES`,
+`ALLOW_ENV_PREFIXES`), and wtx's own (`TERM`, `LANG`, `ZDOTDIR`, ...):
+`TERMINAL_ACCESS_KEY` and other secrets stay in the server. git, which
+`GET /sessions/:key/git` runs in a session's directory, gets only the allowed
+variables too.
 
 ## Env
 

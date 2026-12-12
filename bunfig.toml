@@ -1,0 +1,4 @@
+[test]
+# A test that starts the server in the test process gets a port the system
+# picks (TERMINAL_WS_PORT=0), whatever the environment says.
+preload = ["./src/test-preload.ts"]

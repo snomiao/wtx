@@ -14,7 +14,9 @@ bun add @snomiao/wtx
 bunx @snomiao/wtx
 ```
 
-サーバーを起動する。引数なし。設定は環境変数で行う。
+サーバーを起動する。設定は環境変数で行う。`--help`（`-h`）と `--version`（`-v`）は表示して終了し、サーバーは起動しない。その他の引数は無視される。
+
+セッションのプログラムには、サーバーの環境変数のうち `src/server.ts` の許可リスト（`ALLOW_ENV_NAMES`、`ALLOW_ENV_PREFIXES`）にあるものと wtx 自身が設定するもの（`TERM`、`LANG`、`ZDOTDIR` など）だけが渡る。`TERMINAL_ACCESS_KEY` などの秘密は渡らない。`GET /sessions/:key/git` がセッションの cwd で実行する git にも同じものだけが渡る。
 
 ## 環境変数
 
@@ -132,7 +134,7 @@ cwd 配下のセッションのターミナル出力をレンダリングして�
 
 ### `GET /sessions/:key/git`
 
-セッションの cwd で `git status` 系コマンドを実行して結果を返す。
+セッションの cwd で `git status` 系コマンドを実行して結果を返す。git の環境変数はセッションと同じく許可リストのものだけ（リポジトリの設定する `core.fsmonitor` などにサーバーの秘密が渡らないように）。
 
 ```json
 {
@@ -166,8 +168,8 @@ Body (JSON, 全て省略可):
 |---|---|---|
 | `cmd` | `string[]` | `[process.env.SHELL || "bash"]` |
 | `cwd` | `string` | `WTX_DEFAULT_CWD` or `process.cwd()` |
-| `cols` | `number` | `80` (最小 10) |
-| `rows` | `number` | `24` (最小 2) |
+| `cols` | `number` | `80` (最小 10、最大 65535) |
+| `rows` | `number` | `24` (最小 2、最大 65535) |
 
 ```sh
 curl -X POST http://localhost:3004/sessions/agent-1 \
@@ -175,7 +177,7 @@ curl -X POST http://localhost:3004/sessions/agent-1 \
   -d '{"cmd":["bash","-l"],"cwd":"/workspace","cols":120,"rows":40}'
 ```
 
-成功時: `201 Created`、body は作成した session の JSON。
+成功時: `201 Created`、body は作成した session の JSON。`cols` / `rows` が数値でない、または 65535 超なら `400 invalid cols: ...`、`cmd` を起動できなければ `500 could not start <cmd>: ...`。body が `null` ならデフォルトを使う。
 
 ```json
 { "key": "agent-1", "cmd": ["bash","-l"], "cwd": "/workspace", "cols": 120, "rows": 40 }
@@ -193,7 +195,7 @@ curl -X DELETE http://localhost:3004/sessions/agent-1
 
 成功時: `200 OK` body `"ok"`。存在しない場合: `404 session not found`。
 
-attach 中のクライアントには `[session ended]` 通知が送られる。
+attach 中のクライアントには `[session ended]` 通知が送られる（既に終了していたセッションでは送られない。終了の通知は一度だけ）。
 
 ### `GET /summary?cwd=<path>`
 

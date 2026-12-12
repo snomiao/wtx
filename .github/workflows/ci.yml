@@ -31,6 +31,9 @@ jobs:
         run: bunx tsc --noEmit
         working-directory: lib/wtx-react
 
+      - name: Test
+        run: bun test
+
       - name: Pack (wtx, dry-run)
         run: bun pm pack --dry-run
 

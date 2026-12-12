@@ -13,8 +13,8 @@ ws://host:3004/?cwd=<path>&cols=<n>&rows=<n>&session=<name>&key=<accessKey>
 | パラメータ | 必須 | デフォルト | 用途 |
 |---|---|---|---|
 | `cwd` | `session` 未指定時のみ | – | 新規セッションの cwd |
-| `cols` | – | 80 | 初期列数（最小 10） |
-| `rows` | – | 24 | 初期行数（最小 2） |
+| `cols` | – | 80 | 初期列数（最小 10、最大 65535） |
+| `rows` | – | 24 | 初期行数（最小 2、最大 65535） |
 | `session` | – | – | 既存セッションに attach |
 | `key` | 非ローカル接続時 | – | アクセスキー（ヘッダでも可） |
 
@@ -95,7 +95,9 @@ PTY 出力中の特定 VT クエリに対し、サーバーが xterm.js を待�
 
 | 状況 | 動作 |
 |---|---|
+| `cols` / `rows` が数値でない、または 65535 超 | `invalid cols: "abc"` などを送信 + `close(1008, msg)`（何も作らない） |
 | `cwd` 不正 / 未指定（session 指定なし） | エラーメッセージ送信 + `close(1008, msg)` |
+| `$SHELL` を起動できない | `could not start <shell>: ...` 送信 + `close(1011, "could not start the session")` |
 | `session` 指定したが存在せず | `\x1b[31msession "X" not found\x1b[0m\r\n` 送信 + `close(1008)` |
 | アクセスキー不一致 | HTTP 401 (WS upgrade 前) |
 

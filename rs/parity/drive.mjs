@@ -169,7 +169,11 @@ function freePort() {
   });
 }
 
-const port = await freePort();
+// The port the server is given, and then the one it says it bound: the
+// same, but for TERMINAL_WS_PORT=0, where the system picks one (the
+// start-up line names the port bound). Requests go to it, and it is
+// printed as <PORT>.
+let port = await freePort();
 // A key no one else knows, for a case whose server listens on every
 // interface: `{SECRET}` in a variable of the case stands for it.
 const secret = crypto.randomBytes(16).toString("hex");
@@ -362,6 +366,10 @@ async function until(test, timeout) {
 }
 
 const listening = await until(() => /Terminal WS server listening on port .*\n/.test(stdoutText()), 15000);
+{
+  const bound = Number(/Terminal WS server listening on port (\d+)\n/.exec(stdoutText())?.[1]);
+  if (bound > 0) port = bound;
+}
 
 // ── HTTP ────────────────────────────────────────────────────────────────────
 
@@ -470,12 +478,12 @@ async function firstOutput(body) {
 // server kills its program and logs that at once), and its line is waited
 // for, on both sides alike; the requests are not printed, the server's log
 // is. On Linux and macOS SIGTERM ends the server first, and a session's
-// program after it. One race is left, which no case meets: a program that
-// ends by itself between the list and its DELETE is logged twice, since
-// wtx's DELETE kills even a session that has ended and bun-pty's kill()
-// fires onExit again for it (bun-pty 0.4.8 sets _closing in kill() only).
-// A Windows case whose program ends by itself waits for that end in its
-// steps, and every other program stays for 30 s.
+// program after it. (Until wtx 0.3.4 a program that ended by itself between
+// the list and its DELETE was logged twice: wtx's DELETE kills even a
+// session that has ended, and bun-pty's kill() fires onExit again for it.
+// wtx passes the end on once now.) A Windows case whose program ends by
+// itself waits for that end in its steps, and every other program stays for
+// 30 s.
 async function endSessions() {
   const running = (await listed())?.filter((s) => !s.exited).map((s) => s.key) ?? [];
   const exits = () => (stdoutText().match(/ PTY exited/g) || []).length;

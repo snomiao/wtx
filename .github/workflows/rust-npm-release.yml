@@ -103,13 +103,11 @@ jobs:
       parity: >-
         bun install --frozen-lockfile
         && sh rs/parity/proof.sh "$RUSTIFY_PARITY" "$RUSTIFY_BIN_DIR/wtx"
-      # wtx.mjs reads no arguments: every command line, --help and --version
-      # included, starts the terminal server and keeps it running, so nothing
-      # it answers ever exits 0. The first command is therefore one that is
-      # meant to fail before the server listens: `[1]` says it ends with exit
-      # code 1. The binary hands it back, as it does every command line.
-      smoke: "[1] wtx"
-      smoke-expect: is out of range
+      # `wtx --version` prints the version and exits, before the server's
+      # module is loaded (src/cli.ts); every other command line starts the
+      # terminal server. The binary hands it back, as it does every command
+      # line.
+      smoke: wtx --version
       # Each smoke command gets these. src/server.ts reads TERMINAL_WS_PORT
       # with parseInt and hands it to Bun.serve, which refuses 99999 before it
       # binds anything (ERR_OUT_OF_RANGE, the same on Linux, macOS and
@@ -125,8 +123,18 @@ jobs:
         TERMINAL_WS_HOST=192.0.2.1
       # Handed back to wtx.mjs on every platform (rs/src/js_fallback.rs is
       # rustify's JS fallback v6, which can say who answered, so [handback]
-      # is checked), which fails at Bun.serve with exit code 1 and never says
-      # it is listening: with no arguments, and with --version.
+      # is checked): with no arguments it fails at Bun.serve with exit code 1
+      # and never says it is listening; --help and --version print and exit
+      # without starting the server.
       smoke-extra: |
         [1] [handback] wtx => is out of range !> listening
-        [1] [handback] wtx --version => is out of range !> listening
+        [handback] wtx --help => Usage: wtx !> listening
+        [handback] wtx --version => . !> listening
+      # wtx.mjs needs bun (Bun.serve, bun-pty), and so does every command line
+      # the binary hands it: on a machine with node and no bun, `env` says it
+      # finds no bun (exit 127), as for the published wtx.mjs, and on Windows
+      # the binary says so (exit 1). With bun and no node it works as with
+      # both (the default, `smoke`).
+      smoke-node-only: |
+        [on:linux,darwin] [127] wtx --version => bun
+        [on:win32] [1] wtx --version => bun was not found in PATH

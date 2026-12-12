@@ -22,6 +22,14 @@
 
 use crate::js::{self, Json, Parsed};
 use crate::server::{self, ReplayBuffer, TermSize, MIN_COLS, MIN_ROWS};
+
+/// What `createSession` came to: the session, or bun-pty's `PTY spawn
+/// failed` (the program or the size could not be had), which the caller
+/// answers.
+enum Created {
+    Session(usize),
+    SpawnFailed,
+}
 use std::collections::BTreeMap;
 
 /// What the module reads once, when it is loaded.
@@ -219,8 +227,8 @@ impl Server {
         self.effects.push(Effect::PtyResize { pty, cols, rows });
     }
 
-    /// `kill()`: once; the exit is reported at once, whether or not the
-    /// program had ended already.
+    /// `kill()`: once; bun-pty reports the exit at once, whether or not the
+    /// program had ended already, and the server passes it on once.
     fn pty_kill(&mut self, world: &dyn World, pty: usize) -> Result<(), &'static str> {
         if self.ptys[pty].closing {
             return Ok(());
@@ -267,7 +275,7 @@ impl Server {
     // ── createSession and its listeners ────────────────────────────────
 
     /// `createSession(key, cmd, cols, rows, cwd)`.
-    fn create_session(&mut self, world: &dyn World, key: &str, cmd: Vec<String>, cols: f64, rows: f64, cwd: String) -> Result<usize, &'static str> {
+    fn create_session(&mut self, world: &dyn World, key: &str, cmd: Vec<String>, cols: f64, rows: f64, cwd: String) -> Result<Created, &'static str> {
         if let Some(existing) = self.live(key) {
             self.effects.push(Effect::Stdout(format!("[term] replacing existing session {key}")));
             let pty = self.sessions[existing].pty;
@@ -281,9 +289,9 @@ impl Server {
         let cmdline = cmdline.join(" ");
         if !world.spawn_succeeds(&cmdline, cols, rows) {
             self.effects.push(Effect::SpawnFailed { cmdline });
-            return Err("bun-pty throws `PTY spawn failed`");
+            return Ok(Created::SpawnFailed);
         }
-        let env = server::pty_env(&world.env_list(), &self.config.hostname, &self.config.zdotdir);
+        let env = server::pty_env(&world.env_list(), &self.config.hostname, &self.config.zdotdir, &cwd);
         let pty = self.ptys.len();
         let id = self.sessions.len();
         self.ptys.push(Pty { session: id, ..Pty::default() });
@@ -292,7 +300,7 @@ impl Server {
         self.sessions.push(Session { key: key.to_string(), pty, buffer: ReplayBuffer::default(), clients: Vec::new(), cols, rows, cmd: cmd.clone(), cwd: cwd.clone(), started_at: now, last_activity: now, exited: false });
         self.table.push((key.to_string(), id));
         self.effects.push(Effect::Stdout(format!("[term] created session {key} → {} in {cwd}", cmd.join(" "))));
-        Ok(id)
+        Ok(Created::Session(id))
     }
 
     fn on_data(&mut self, world: &dyn World, id: usize, data: &[u8]) -> Result<(), &'static str> {
@@ -321,7 +329,12 @@ impl Server {
         Ok(())
     }
 
+    /// The program's end, once (spawnPty passes on bun-pty's second report,
+    /// on killing a program that had ended, no more).
     fn on_exit(&mut self, world: &dyn World, id: usize) -> Result<(), &'static str> {
+        if self.sessions[id].exited {
+            return Ok(());
+        }
         let key = self.sessions[id].key.clone();
         self.effects.push(Effect::Stdout(format!("[term] session {key} PTY exited")));
         self.sessions[id].buffer.push(SESSION_ENDED.to_vec());
@@ -513,23 +526,32 @@ impl Server {
             Parsed::Invalid => Json::Object(Vec::new()),
             Parsed::Unsupported => return Err("JSON that this module does not parse as JSON.parse does"),
         };
-        if body == Json::Null {
-            return Err("`body.cmd` of null throws a TypeError");
-        }
+        // `?? {}`: a body of null takes the defaults.
+        let body = if body == Json::Null { Json::Object(Vec::new()) } else { body };
         let cmd: Vec<String> = match body.get("cmd") {
             Some(Json::Array(items)) if !items.is_empty() => items.iter().map(|item| if let Json::String(s) = item { Ok(s.clone()) } else { Err("a cmd that is not all strings") }).collect::<Result<_, _>>()?,
             _ => vec![world.env("SHELL").filter(|s| !s.is_empty()).unwrap_or_else(|| "bash".into())],
         };
-        // Math.max(MIN, body.x ?? default)
-        let size = |name: &str, min: f64, default: f64| -> Result<f64, &'static str> {
+        // sessionSize(Number(body.x ?? default), MIN), and 400 for what is no size.
+        let size = |name: &str, min: f64, default: f64| -> Result<Result<f64, String>, &'static str> {
             let value = match body.get(name) {
-                None | Some(Json::Null) => default,
-                Some(value) => value.to_number().ok_or("a size that is an array or an object")?,
+                None | Some(Json::Null) => return Ok(Ok(server::session_size(default, min).expect("the default size"))),
+                Some(value) => value,
             };
-            Ok(server::js_max(min, value))
+            let number = value.to_number().ok_or("a size that is an array or an object")?;
+            match server::session_size(number, min) {
+                Some(size) => Ok(Ok(size)),
+                None => Ok(Err(format!("invalid {name}: {}", js::json_stringify(value).ok_or("a size whose JavaScript spelling is not reproduced")?))),
+            }
         };
-        let cols = size("cols", MIN_COLS, 80.0)?;
-        let rows = size("rows", MIN_ROWS, 24.0)?;
+        let cols = match size("cols", MIN_COLS, 80.0)? {
+            Ok(cols) => cols,
+            Err(message) => return Ok(text_response(400, &message)),
+        };
+        let rows = match size("rows", MIN_ROWS, 24.0)? {
+            Ok(rows) => rows,
+            Err(message) => return Ok(text_response(400, &message)),
+        };
         // body.cwd ?? process.env.WTX_DEFAULT_CWD ?? process.cwd()
         let raw = match body.get("cwd") {
             None | Some(Json::Null) => Some(world.env("WTX_DEFAULT_CWD").unwrap_or_else(|| world.cwd())),
@@ -546,7 +568,11 @@ impl Server {
             }
             Err(message) => return Ok(text_response(400, &message)),
         };
-        self.create_session(world, key, cmd.clone(), cols, rows, cwd.clone())?;
+        if let Created::SpawnFailed = self.create_session(world, key, cmd.clone(), cols, rows, cwd.clone())? {
+            let message = format!("could not start {}: PTY spawn failed", cmd[0]);
+            self.effects.push(Effect::Stderr(format!("[term] {message}")));
+            return Ok(text_response(500, &message));
+        }
         let cmd_json: Vec<String> = cmd.iter().map(|c| js::json_string(c)).collect();
         let number = |x: f64| js::json_number(x).ok_or("a size whose JavaScript spelling is not reproduced");
         Ok(json_response(
@@ -587,12 +613,18 @@ impl Server {
     pub fn ws_open(&mut self, world: &dyn World, client: usize) -> Result<(), &'static str> {
         let params = js::search_params(&self.clients[client].search);
         let param = |name: &str| js::search_param(&params, name).map(str::to_string);
-        // Math.max(MIN, parseInt(params.get(x) ?? default))
-        let size = |name: &str, min: f64, default: &str| -> Result<f64, &'static str> {
-            Ok(server::js_max(min, js::parse_int(&param(name).unwrap_or_else(|| default.into())).ok_or("a size parseInt reads beyond 15 digits")?))
+        // sessionSize(parseInt(params.get(x) ?? default), MIN); what is no
+        // size is refused before anything else.
+        let size = |name: &str, min: f64, default: &str| -> Result<Result<f64, String>, &'static str> {
+            let raw = param(name);
+            let number = js::parse_int(raw.as_deref().unwrap_or(default)).ok_or("a size parseInt reads beyond 15 digits")?;
+            Ok(server::session_size(number, min).ok_or_else(|| format!("invalid {name}: {}", js::json_string(raw.as_deref().unwrap_or(default)))))
         };
-        let cols = size("cols", MIN_COLS, "80")?;
-        let rows = size("rows", MIN_ROWS, "24")?;
+        let sizes = (size("cols", MIN_COLS, "80")?, size("rows", MIN_ROWS, "24")?);
+        let (cols, rows) = match sizes {
+            (Ok(cols), Ok(rows)) => (cols, rows),
+            (Err(message), _) | (_, Err(message)) => return self.refuse(world, client, message, 1008, None),
+        };
         let explicit = param("session").filter(|s| !s.is_empty());
         let mut cwd = String::new();
         if explicit.is_none() {
@@ -603,15 +635,7 @@ impl Server {
                     }
                     cwd = resolved;
                 }
-                Err(message) => {
-                    if message.len() > 123 {
-                        return Err("a close reason longer than a WebSocket close frame holds");
-                    }
-                    self.effects.push(Effect::Stderr(format!("[term] rejecting connection: {message}")));
-                    self.send(world, client, Frame::Binary(format!("\x1b[31m{message}\x1b[0m\r\n").into_bytes()));
-                    self.effects.push(Effect::Close { client, code: 1008, reason: message });
-                    return Ok(());
-                }
+                Err(message) => return self.refuse(world, client, message, 1008, None),
             }
         }
         let key = explicit.clone().unwrap_or_else(|| server::session_name(&cwd));
@@ -633,7 +657,13 @@ impl Server {
                     return Ok(());
                 }
                 let shell = world.env("SHELL").filter(|s| !s.is_empty()).unwrap_or_else(|| "bash".into());
-                self.create_session(world, &key, vec![shell], cols, rows, cwd)?
+                match self.create_session(world, &key, vec![shell.clone()], cols, rows, cwd)? {
+                    Created::Session(id) => id,
+                    Created::SpawnFailed => {
+                        let message = format!("could not start {shell}: PTY spawn failed");
+                        return self.refuse(world, client, message, 1011, Some("could not start the session"));
+                    }
+                }
             }
         };
         self.sessions[id].clients.push(client);
@@ -649,6 +679,19 @@ impl Server {
         let message = size_frame(self.sessions[id].cols, self.sessions[id].rows).ok_or("a size whose JavaScript spelling is not reproduced")?;
         self.send(world, client, Frame::Text(message));
         self.apply_resize(world, &key);
+        Ok(())
+    }
+
+    /// `refuse(ws, msg, code, reason)`: the message in red, and the close
+    /// (its reason the message, unless given).
+    fn refuse(&mut self, world: &dyn World, client: usize, message: String, code: u16, reason: Option<&str>) -> Result<(), &'static str> {
+        let reason = reason.map(str::to_string).unwrap_or_else(|| message.clone());
+        if reason.len() > 123 {
+            return Err("a close reason longer than a WebSocket close frame holds");
+        }
+        self.effects.push(Effect::Stderr(format!("[term] rejecting connection: {message}")));
+        self.send(world, client, Frame::Binary(format!("\x1b[31m{message}\x1b[0m\r\n").into_bytes()));
+        self.effects.push(Effect::Close { client, code, reason });
         Ok(())
     }
 
@@ -855,8 +898,8 @@ mod tests {
                 hostname: "parity-host".into(),
                 zdotdir: "<ZDOTDIR>".into(),
             };
-            assert_eq!(scenario["startUp"], json!([["stdout", "Terminal WS server listening on port 3004"]]));
-            assert_eq!(server::listening_line(None).unwrap(), "Terminal WS server listening on port 3004");
+            // The recorder's Bun.serve says it took port 3004.
+            assert_eq!(scenario["startUp"], json!([["stdout", server::listening_line(3004)]]));
             let mut server = Server::new(config);
             let env = scenario["start"]["env"].as_object().unwrap().iter().map(|(k, v)| (k.clone(), text(v).to_string())).collect();
             let mut world = TestWorld {
