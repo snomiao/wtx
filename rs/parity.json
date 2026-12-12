@@ -723,6 +723,16 @@
    }
   },
   {
+   "name": "create: JSON nested deeper than JavaScript writes it",
+   "args": [],
+   "env": {
+    "PARITY_STEPS": "[{\"http\":\"POST /sessions/a\",\"body\":\"{\\\"x\\\":{[*3000}{]*3000},\\\"cmd\\\":[\\\"<BUN>\\\",\\\"-e\\\",\\\"void 0; setTimeout(() => {}, 30000)\\\"]}\"},{\"http\":\"POST /sessions/b\",\"body\":\"{\\\"x\\\":{[*100000}{]*100000},\\\"cmd\\\":[\\\"<BUN>\\\",\\\"-e\\\",\\\"void 0; setTimeout(() => {}, 30000)\\\"]}\"},{\"http\":\"POST /sessions/c\",\"body\":\"{\\\"cols\\\":{[*3000}7{]*3000},\\\"cmd\\\":[\\\"<BUN>\\\",\\\"-e\\\",\\\"void 0; setTimeout(() => {}, 30000)\\\"]}\"},{\"http\":\"POST /sessions/d\",\"body\":\"{\\\"cols\\\":{[*100000}7{]*100000},\\\"cmd\\\":[\\\"<BUN>\\\",\\\"-e\\\",\\\"void 0; setTimeout(() => {}, 30000)\\\"]}\"},{\"http\":\"POST /sessions/e\",\"body\":\"{\\\"cmd\\\":{[*40000}\\\"x\\\"{]*40000}}\"},{\"http\":\"POST /sessions/f\",\"body\":\"{\\\"cmd\\\":{[*40001}\\\"x\\\"{]*40001}}\"},{\"http\":\"POST /sessions/g\",\"body\":\"{\\\"cmd\\\":[\\\"<BUN>\\\",\\\"-e\\\",\\\"void 0; setTimeout(() => {}, 30000)\\\"],\\\"cwd\\\":{\\\"a\\\":{[*39999}{]*39999}}}\"},{\"http\":\"POST /sessions/h\",\"body\":\"{\\\"cmd\\\":[\\\"<BUN>\\\",\\\"-e\\\",\\\"void 0; setTimeout(() => {}, 30000)\\\"],\\\"cwd\\\":{\\\"a\\\":{[*40000}{]*40000}}}\"},{\"http\":\"GET /sessions\"}]"
+   },
+   "handback": {
+    "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
+   }
+  },
+  {
    "name": "create: a cwd that is not a string answers 400, as one mkdir cannot make does",
    "args": [],
    "env": {
@@ -1256,11 +1266,8 @@
    "name": "access: with a key, a client from another address needs it",
    "args": [],
    "env": {
-    "PARITY_STEPS": "[{\"http\":\"GET /sessions\",\"from\":\"127.0.0.2\"},{\"http\":\"GET /sessions\",\"from\":\"127.0.0.2\",\"headers\":{\"Authorization\":\"Bearer sekrit\"}},{\"http\":\"GET /sessions?key=sekrit\",\"from\":\"127.0.0.2\"},{\"http\":\"GET /sessions?key=wrong\",\"from\":\"127.0.0.2\"},{\"http\":\"GET /sessions?key=sekrit\",\"from\":\"127.0.0.2\",\"headers\":{\"Authorization\":\"Bearer wrong\"}},{\"http\":\"GET /sessions?key=sekrit\",\"from\":\"127.0.0.2\",\"headers\":{\"Authorization\":\"bearer sekrit\"}},{\"http\":\"GET /sessions\",\"from\":\"127.0.0.2\",\"headers\":{\"Authorization\":\"Basic sekrit\"}},{\"http\":\"GET /sessions\"},{\"http\":\"GET /nothing\",\"from\":\"127.0.0.2\"}]",
+    "PARITY_STEPS": "[{\"http\":\"GET /sessions\",\"from\":\"<OTHER>\"},{\"http\":\"GET /sessions\",\"from\":\"<OTHER>\",\"headers\":{\"Authorization\":\"Bearer sekrit\"}},{\"http\":\"GET /sessions?key=sekrit\",\"from\":\"<OTHER>\"},{\"http\":\"GET /sessions?key=wrong\",\"from\":\"<OTHER>\"},{\"http\":\"GET /sessions?key=sekrit\",\"from\":\"<OTHER>\",\"headers\":{\"Authorization\":\"Bearer wrong\"}},{\"http\":\"GET /sessions?key=sekrit\",\"from\":\"<OTHER>\",\"headers\":{\"Authorization\":\"bearer sekrit\"}},{\"http\":\"GET /sessions\",\"from\":\"<OTHER>\",\"headers\":{\"Authorization\":\"Basic sekrit\"}},{\"http\":\"GET /sessions\"},{\"http\":\"GET /nothing\",\"from\":\"<OTHER>\"}]",
     "TERMINAL_ACCESS_KEY": "sekrit"
-   },
-   "skip": {
-    "darwin": "macOS has no loopback address but 127.0.0.1 (a client from anywhere else needs a network)"
    },
    "handback": {
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
@@ -1270,10 +1277,7 @@
    "name": "access: without a key nothing is checked",
    "args": [],
    "env": {
-    "PARITY_STEPS": "[{\"http\":\"GET /sessions\",\"from\":\"127.0.0.2\"}]"
-   },
-   "skip": {
-    "darwin": "macOS has no loopback address but 127.0.0.1 (a client from anywhere else needs a network)"
+    "PARITY_STEPS": "[{\"http\":\"GET /sessions\",\"from\":\"<OTHER>\"}]"
    },
    "handback": {
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
@@ -1283,13 +1287,10 @@
    "name": "access: the key from .env",
    "args": [],
    "env": {
-    "PARITY_STEPS": "[{\"http\":\"GET /sessions\",\"from\":\"127.0.0.2\"},{\"http\":\"GET /sessions?key=from-file\",\"from\":\"127.0.0.2\"}]"
+    "PARITY_STEPS": "[{\"http\":\"GET /sessions\",\"from\":\"<OTHER>\"},{\"http\":\"GET /sessions?key=from-file\",\"from\":\"<OTHER>\"}]"
    },
    "files": {
     ".env": "TERMINAL_ACCESS_KEY=from-file\n"
-   },
-   "skip": {
-    "darwin": "macOS has no loopback address but 127.0.0.1 (a client from anywhere else needs a network)"
    },
    "handback": {
     "linux": "bun loads .env files and bunfig.toml before wtx.mjs runs",
@@ -1301,11 +1302,8 @@
    "name": "access: a WebSocket from another address without the key",
    "args": [],
    "env": {
-    "PARITY_STEPS": "[{\"ws\":\"?session=x\",\"from\":\"127.0.0.2\"},{\"ws\":\"?session=x&key=sekrit\",\"name\":\"b\",\"from\":\"127.0.0.2\"},{\"recv\":\"b\",\"until\":\"close\"}]",
+    "PARITY_STEPS": "[{\"ws\":\"?session=x\",\"from\":\"<OTHER>\"},{\"ws\":\"?session=x&key=sekrit\",\"name\":\"b\",\"from\":\"<OTHER>\"},{\"recv\":\"b\",\"until\":\"close\"}]",
     "TERMINAL_ACCESS_KEY": "sekrit"
-   },
-   "skip": {
-    "darwin": "macOS has no loopback address but 127.0.0.1 (a client from anywhere else needs a network)"
    },
    "handback": {
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
@@ -1485,6 +1483,16 @@
    "args": [],
    "env": {
     "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdin.setRawMode(true); process.stdin.on('data', (d) => process.stdout.write('got ' + Buffer.from(d).toString('hex') + '\\\\n')); process.stdout.write('ready\\\\n'); setTimeout(() => {}, 30000)\"]}},{\"wait\":\"k\",\"contains\":\"ready\\r\\n\"},{\"ws\":\"?session=k\",\"name\":\"a\"},{\"recv\":\"a\",\"until\":{\"type\":\"replay-end\"}},{\"recv\":\"a\",\"until\":{\"quiet\":200}},{\"send\":\"a\",\"text\":\"abc\"},{\"recv\":\"a\",\"until\":{\"text\":\"got 616263\\r\\n\"}},{\"send\":\"a\",\"text\":\"{\\\"type\\\":\\\"other\\\"}\"},{\"recv\":\"a\",\"until\":{\"text\":\"7d\\r\\n\"}},{\"send\":\"a\",\"text\":\"{\\\"type\\\":\\\"resize\\\",\\\"cols\\\":0,\\\"rows\\\":5}\"},{\"recv\":\"a\",\"until\":{\"text\":\"7d\\r\\n\"}},{\"send\":\"a\",\"binary\":\"xyz\"},{\"recv\":\"a\",\"until\":{\"text\":\"got 78797a\\r\\n\"}},{\"send\":\"a\",\"hex\":\"61ff62\"},{\"recv\":\"a\",\"until\":{\"text\":\"62\\r\\n\"}},{\"send\":\"a\",\"text\":\"not json {\"},{\"recv\":\"a\",\"until\":{\"text\":\"7b\\r\\n\"}}]"
+   },
+   "handback": {
+    "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
+   }
+  },
+  {
+   "name": "ws: JSON nested deeper than JavaScript writes it is typed into the session, as what throws is",
+   "args": [],
+   "env": {
+    "PARITY_STEPS": "[{\"http\":\"POST /sessions/k\",\"body\":{\"cmd\":[\"<BUN>\",\"-e\",\"process.stdin.setRawMode(true); let n = 0, t; process.stdin.on('data', (d) => { n += d.length; clearTimeout(t); t = setTimeout(() => process.stdout.write('typed ' + n + '\\\\n'), 300) }); process.stdout.write('ready\\\\n'); setTimeout(() => {}, 30000)\"]}},{\"wait\":\"k\",\"contains\":\"ready\\r\\n\"},{\"ws\":\"?session=k\",\"name\":\"a\"},{\"recv\":\"a\",\"until\":{\"type\":\"replay-end\"}},{\"recv\":\"a\",\"until\":{\"quiet\":200}},{\"send\":\"a\",\"text\":\"{[*3000}{]*3000}\"},{\"recv\":\"a\",\"until\":{\"text\":\"typed 6000\\r\\n\"}},{\"send\":\"a\",\"text\":\"{\\\"type\\\":\\\"ping\\\",\\\"t\\\":{[*39999}{]*39999}}\"},{\"recv\":\"a\",\"until\":{\"type\":\"pong\"}},{\"send\":\"a\",\"text\":\"{\\\"type\\\":\\\"ping\\\",\\\"t\\\":{[*40000}{]*40000}}\"},{\"recv\":\"a\",\"until\":{\"text\":\"typed 86020\\r\\n\"}},{\"send\":\"a\",\"text\":\"{\\\"type\\\":\\\"resize\\\",\\\"cols\\\":{[*100000}50{]*100000},\\\"rows\\\":5}\"},{\"recv\":\"a\",\"until\":{\"text\":\"typed 286056\\r\\n\"}}]"
    },
    "handback": {
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
@@ -3942,11 +3950,8 @@
    "name": "v-access: an empty TERMINAL_ACCESS_KEY from another address",
    "args": [],
    "env": {
-    "PARITY_STEPS": "[{\"http\":\"GET /sessions\",\"from\":\"127.0.0.2\"},{\"http\":\"GET /sessions?key=\",\"from\":\"127.0.0.2\"}]",
+    "PARITY_STEPS": "[{\"http\":\"GET /sessions\",\"from\":\"<OTHER>\"},{\"http\":\"GET /sessions?key=\",\"from\":\"<OTHER>\"}]",
     "TERMINAL_ACCESS_KEY": ""
-   },
-   "skip": {
-    "darwin": "macOS has no loopback address but 127.0.0.1 (a client from anywhere else needs a network)"
    },
    "handback": {
     "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"

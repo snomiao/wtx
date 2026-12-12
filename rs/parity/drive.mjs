@@ -44,7 +44,8 @@
 //    "bodyHex": "61ff", "from": "127.0.0.2"}
 //        one request on a connection of its own (Connection: close); a body
 //        that is not a string is sent as its JSON text, "bodyHex" as these
-//        bytes. "from" is the client's own address. Prints the status line,
+//        bytes. "from" is the client's own address ("<OTHER>": one of this
+//        machine's that is not 127.0.0.1, see source()). Prints the status line,
 //        every header line as it came (the value of Date as <date>) and the
 //        body. On Windows, where it made a session (201),
 //        it then waits for the session's first output (see firstOutput).
@@ -83,7 +84,10 @@
 //        the first step only), so that the server cannot bind it
 // In any string of a step, <BUN> stands for the bun on PATH and {PORT} for
 // the port; in the server's variables too, and {SECRET} for a random key
-// made for this run (printed as <SECRET>).
+// made for this run (printed as <SECRET>). {[*3000} stands for 3000 "[",
+// {]*3000} for as many "]" (JSON nested deep, without a variable too long
+// for the system: Linux takes 128 KiB at most), and a run of more than 64
+// of either is printed so.
 //
 // How the server is started, by variables of the case (none reaches it):
 //   PARITY_DIRECT=1     with this script's own stdin, stdout and stderr (a
@@ -134,6 +138,7 @@ import { spawn, spawnSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import net from "node:net";
+import os from "node:os";
 import path from "node:path";
 import { install, REPO } from "./install.mjs";
 
@@ -186,7 +191,11 @@ let port = await freePort();
 const secret = crypto.randomBytes(16).toString("hex");
 const fill = (value) =>
   typeof value === "string"
-    ? value.replaceAll("<BUN>", bun).replaceAll("{PORT}", String(port)).replaceAll("{SECRET}", secret)
+    ? value
+        .replaceAll("<BUN>", bun)
+        .replaceAll("{PORT}", String(port))
+        .replaceAll("{SECRET}", secret)
+        .replace(/\{([[\]])\*([0-9]+)\}/g, (_, bracket, count) => bracket.repeat(Number(count)))
     : Array.isArray(value)
       ? value.map(fill)
       : value && typeof value === "object"
@@ -217,6 +226,7 @@ function clean(text) {
   let result = text.split(secret).join("<SECRET>");
   for (const spelling of bunSpellings) result = result.split(spelling).join("<BUN>");
   result = result.replace(/s_[0-9a-f]{12}/g, (key) => sessionKeys.get(key) ?? key);
+  result = result.replace(/\[{65,}|\]{65,}/g, (run) => `{${run[0]}*${run.length}}`);
   // The port where a port is written (`:3004`, `=3004`, `port 3004`), not
   // the same digits inside other text (bun's error page has an SVG path).
   result = result.replace(new RegExp(`(?<=[:=]|port )${port}(?![0-9])`, "g"), "<PORT>");
@@ -380,9 +390,26 @@ const listening = await until(() => /Terminal WS server listening on port .*\n/.
 
 // ── HTTP ────────────────────────────────────────────────────────────────────
 
+/**
+ * The address a client connects from. "<OTHER>" is one of this machine's
+ * that is not 127.0.0.1, so that the server sees a client from elsewhere:
+ * 127.0.0.2, where the loopback interface answers for all of 127.0.0.0/8
+ * (Linux, Windows); on macOS, whose loopback has 127.0.0.1 alone, the first
+ * IPv4 address of another interface (the connection still goes to
+ * 127.0.0.1, through the loopback interface).
+ */
+function source(from) {
+  if (from !== "<OTHER>") return from;
+  if (process.platform !== "darwin") return "127.0.0.2";
+  for (const addresses of Object.values(os.networkInterfaces())) {
+    for (const address of addresses ?? []) if (address.family === "IPv4" && !address.internal) return address.address;
+  }
+  throw new Error("this machine has no IPv4 address but 127.0.0.1 to connect from");
+}
+
 function request({ method, target, body, bodyHex, headers = {}, from }) {
   return new Promise((resolve) => {
-    const socket = net.connect({ host: "127.0.0.1", port, ...(from ? { localAddress: from } : {}) });
+    const socket = net.connect({ host: "127.0.0.1", port, ...(from ? { localAddress: source(from) } : {}) });
     const chunks = [];
     socket.on("data", (chunk) => chunks.push(chunk));
     socket.on("error", (error) => resolve({ error: error.code || error.message }));
@@ -560,7 +587,7 @@ function openSocket(step) {
   const target = `${step.path || "/"}${step.ws}`;
   say(`ws ${name}: open ${target}${step.from ? ` (from ${step.from})` : ""}`);
   return new Promise((resolve) => {
-    const socket = net.connect({ host: "127.0.0.1", port, ...(step.from ? { localAddress: step.from } : {}) });
+    const socket = net.connect({ host: "127.0.0.1", port, ...(step.from ? { localAddress: source(step.from) } : {}) });
     const key = crypto.randomBytes(16).toString("base64");
     const ws = { name, socket, pending: Buffer.alloc(0), frames: [], closed: null, handshake: null, fragments: null };
     sockets.set(name, ws);

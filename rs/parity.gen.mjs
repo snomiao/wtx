@@ -447,6 +447,26 @@ add("create: values JavaScript cannot make a number of answer 500", [
   { http: "POST /sessions/d", body: '{"cols":[[[7]]],"rows":[null]}' },
   LIST,
 ]);
+// JSON nested deep. JSON.parse reads any depth; JSON.stringify writes
+// arrays and objects 40000 deep, one more is a RangeError, which the
+// server's error handler answers (500). String() of arrays (Number() of
+// cols) goes about 4250 deep, as far as the stack lets JavaScriptCore go
+// (rs/src/js.rs: JOIN_DEPTH_CREATE): 3000 and 100000 are well either side.
+const nested = (depth, inner = "") => `{[*${depth}}${inner}{]*${depth}}`;
+/** The length of a text with nested() in it, as the driver sends it. */
+const sentLength = (text) => text.replace(/\{[[\]]\*([0-9]+)\}/g, (_, count) => "x".repeat(Number(count))).length;
+const QUIET_CMD = JSON.stringify(bunScript(QUIET));
+add("create: JSON nested deeper than JavaScript writes it", [
+  { http: "POST /sessions/a", body: `{"x":${nested(3000)},"cmd":${QUIET_CMD}}` },
+  { http: "POST /sessions/b", body: `{"x":${nested(100000)},"cmd":${QUIET_CMD}}` },
+  { http: "POST /sessions/c", body: `{"cols":${nested(3000, "7")},"cmd":${QUIET_CMD}}` },
+  { http: "POST /sessions/d", body: `{"cols":${nested(100000, "7")},"cmd":${QUIET_CMD}}` },
+  { http: "POST /sessions/e", body: `{"cmd":${nested(40000, '"x"')}}` },
+  { http: "POST /sessions/f", body: `{"cmd":${nested(40001, '"x"')}}` },
+  { http: "POST /sessions/g", body: `{"cmd":${QUIET_CMD},"cwd":{"a":${nested(39999)}}}` },
+  { http: "POST /sessions/h", body: `{"cmd":${QUIET_CMD},"cwd":{"a":${nested(40000)}}}` },
+  LIST,
+]);
 add("create: a cwd that is not a string answers 400, as one mkdir cannot make does", [
   create("a", QUIET, { cwd: 5 }),
   create("b", QUIET, { cwd: true }),
@@ -606,8 +626,10 @@ add("status: .env.local and the variable itself, which wins", [{ http: "GET /sta
 
 // ═══════════════════════════ access key ═══════════════════════════
 
-const OTHER = { from: "127.0.0.2" };
-const NO_SECOND_LOOPBACK = { darwin: "macOS has no loopback address but 127.0.0.1 (a client from anywhere else needs a network)" };
+// A client from another address than 127.0.0.1: 127.0.0.2, or on macOS
+// (whose loopback has no other) the machine's own address on another
+// interface (rs/parity/drive.mjs: source()).
+const OTHER = { from: "<OTHER>" };
 add("access: with a key, a client from another address needs it", [
   { http: "GET /sessions", ...OTHER },
   { http: "GET /sessions", ...OTHER, headers: { Authorization: "Bearer sekrit" } },
@@ -618,10 +640,10 @@ add("access: with a key, a client from another address needs it", [
   { http: "GET /sessions", ...OTHER, headers: { Authorization: "Basic sekrit" } },
   { http: "GET /sessions" },
   { http: "GET /nothing", ...OTHER },
-], { env: { TERMINAL_ACCESS_KEY: "sekrit" }, skip: NO_SECOND_LOOPBACK });
-add("access: without a key nothing is checked", [{ http: "GET /sessions", ...OTHER }], { skip: NO_SECOND_LOOPBACK });
-add("access: the key from .env", [{ http: "GET /sessions", ...OTHER }, { http: "GET /sessions?key=from-file", ...OTHER }], { files: { ".env": "TERMINAL_ACCESS_KEY=from-file\n" }, skip: NO_SECOND_LOOPBACK });
-add("access: a WebSocket from another address without the key", [{ ws: "?session=x", ...OTHER }, { ws: "?session=x&key=sekrit", name: "b", ...OTHER }, { recv: "b", until: "close" }], { env: { TERMINAL_ACCESS_KEY: "sekrit" }, skip: NO_SECOND_LOOPBACK });
+], { env: { TERMINAL_ACCESS_KEY: "sekrit" } });
+add("access: without a key nothing is checked", [{ http: "GET /sessions", ...OTHER }], {});
+add("access: the key from .env", [{ http: "GET /sessions", ...OTHER }, { http: "GET /sessions?key=from-file", ...OTHER }], { files: { ".env": "TERMINAL_ACCESS_KEY=from-file\n" } });
+add("access: a WebSocket from another address without the key", [{ ws: "?session=x", ...OTHER }, { ws: "?session=x&key=sekrit", name: "b", ...OTHER }, { recv: "b", until: "close" }], { env: { TERMINAL_ACCESS_KEY: "sekrit" } });
 
 // ═══════════════════════════ WebSocket ═══════════════════════════
 
@@ -681,6 +703,29 @@ add("ws: text, JSON of other types and binary frames are typed into the session"
   { send: "a", text: "not json {" },
   { recv: "a", until: { text: "7b\r\n" } },
 ]);
+{
+  // What the session is sent, and how much it has been sent by then.
+  const texts = [nested(3000), `{"type":"ping","t":${nested(39999)}}`, `{"type":"ping","t":${nested(40000)}}`, `{"type":"resize","cols":${nested(100000, "50")},"rows":5}`];
+  const typed = (n) => ({ recv: "a", until: { text: `typed ${[0, 2, 3].slice(0, n).reduce((sum, i) => sum + sentLength(texts[i]), 0)}\r\n` } });
+  add("ws: JSON nested deeper than JavaScript writes it is typed into the session, as what throws is", [
+    create("k", "process.stdin.setRawMode(true); let n = 0, t; process.stdin.on('data', (d) => { n += d.length; clearTimeout(t); t = setTimeout(() => process.stdout.write('typed ' + n + '\\n'), 300) }); process.stdout.write('ready\\n')"),
+    wait("k", "ready\r\n"),
+    ...attach("?session=k"),
+    { recv: "a", until: { quiet: 200 } },
+    // An array: typed.
+    { send: "a", text: texts[0] },
+    typed(1),
+    // A pong whose t is 39999 deep (40000 with the message around it).
+    { send: "a", text: texts[1] },
+    { recv: "a", until: { type: "pong" } },
+    // One deeper throws: typed.
+    { send: "a", text: texts[2] },
+    typed(2),
+    // Number() of arrays this deep throws: typed.
+    { send: "a", text: texts[3] },
+    typed(3),
+  ]);
+}
 add("ws: closing a client leaves the session running", [create("k", QUIET), ...attach("?session=k"), { close: "a" }, { until: "log", contains: "disconnected" }, LIST]);
 add("ws: output reaches every client, after the replay", [
   create("k", ECHO),
@@ -1009,7 +1054,7 @@ add("v-start: TERMINAL_WS_PORT with a leading zero", [LIST], { env: { TERMINAL_W
 add("v-start: TERMINAL_WS_HOST localhost", [LIST], { env: { TERMINAL_WS_HOST: "localhost" } });
 add("v-start: TERMINAL_WS_HOST 127.1", [LIST], { env: { TERMINAL_WS_HOST: "127.1" } });
 add("v-start: TERMINAL_WS_HOST ::1", [], { env: { TERMINAL_WS_HOST: "::1" } });
-add("v-access: an empty TERMINAL_ACCESS_KEY from another address", [{ http: "GET /sessions", ...OTHER }, { http: "GET /sessions?key=", ...OTHER }], { env: { TERMINAL_ACCESS_KEY: "" }, skip: NO_SECOND_LOOPBACK });
+add("v-access: an empty TERMINAL_ACCESS_KEY from another address", [{ http: "GET /sessions", ...OTHER }, { http: "GET /sessions?key=", ...OTHER }], { env: { TERMINAL_ACCESS_KEY: "" } });
 
 // ── installed as npm installs it: the first run goes through the launcher ──
 // PARITY_INSTALL (rs/parity/drive.mjs): the TypeScript's side is @snomiao/wtx
@@ -1056,10 +1101,9 @@ installed("second run, the user's own WTX_PACKAGE_ROOT and a session", RAWENV_ST
 
 // ═══════════════════════════ systems ═══════════════════════════
 
-// Steps that open a WebSocket from 127.0.0.2 need that loopback address.
+// A client from another address is OTHER: macOS has no 127.0.0.2.
 for (const c of cases) {
-  if (!/"from":"127\.0\.0\.2"/.test(c.env.PARITY_STEPS)) continue;
-  if (!c.skip?.darwin) throw new Error(`${c.name}: a client from 127.0.0.2 needs a skip on darwin`);
+  if (/"from":"127\./.test(c.env.PARITY_STEPS ?? "")) throw new Error(`${c.name}: a client from another address is OTHER ("<OTHER>"), which macOS has too`);
 }
 
 // ═══════════════════════════ write ═══════════════════════════
