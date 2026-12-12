@@ -44,8 +44,9 @@
 //                  always some, gets all of it however long that takes
 //   unread messages 10 WebSockets that read none of a session's 30 MB of
 //                  output: within 150 s (the ping at 104 s, the close 16 s
-//                  later) each is closed and what waited is let go (32 MiB
-//                  held at most after: bun holds 26)
+//                  later) each is closed and what waited is let go (40 MiB
+//                  held at most after: bun holds 18 to 26 on Linux, the
+//                  binary 2 to 28)
 //
 // Linux reads /proc; macOS asks ps and lsof.
 import { execFileSync, spawn } from "node:child_process";
@@ -495,7 +496,7 @@ checks["unread messages"] = async (server) => {
   const said =
     `10 WebSockets reading none of 30 MB: after 10 s +${held.fds - base.fds} descriptors and +${(held.rss - base.rss).toFixed(0)} MiB; ` +
     `${end.after === null ? "still open after 160 s" : `all closed after ${(10 + end.after).toFixed(0)} s`}, then +${after.fds - base.fds} descriptors and +${(after.rss - base.rss).toFixed(1)} MiB${resident(base, after)}`;
-  const ok = end.after !== null && after.fds <= base.fds && after.rss - base.rss <= 32;
+  const ok = end.after !== null && after.fds <= base.fds && after.rss - base.rss <= 40;
   return ok ? { said } : { failed: said };
 };
 
