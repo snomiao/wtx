@@ -3,20 +3,16 @@
 //! decodeURIComponent, URLSearchParams and TextDecoder.
 //!
 //! Each is checked against bun in the tests, on inputs recorded by
-//! rs/parity/record.ts (rs/src/testdata/js.json). Where JavaScript's answer
-//! would take more than this module does (a number whose shortest form has
-//! more than 15 significant digits, where JavaScript and Rust may round a
-//! tie differently), the function says `None` and the caller declines.
+//! rs/parity/record.ts (rs/src/testdata/js.json). Strings that come from
+//! JSON.parse are [`JsString`]s, UTF-16 as JavaScript has them, since a
+//! `\ud800` in a JSON text makes a string no Rust `String` can hold.
 
 /// JavaScript's white space and line terminators: what `\s` matches and
 /// what `trim()` removes (WhiteSpace and LineTerminator in ECMA-262). Not
 /// U+0085 and not U+180E, which Rust's `char::is_whitespace` treats
 /// differently; U+FEFF, which Rust does not count.
 pub fn is_space(c: char) -> bool {
-    matches!(
-        c,
-        '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}'
-    )
+    matches!(c, '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}')
 }
 
 /// `.` in a JavaScript regular expression without the `s` flag matches
@@ -40,11 +36,11 @@ pub fn is_word(c: char) -> bool {
     c.is_ascii_alphanumeric() || c == '_'
 }
 
-/// `parseInt(s)` without a radix: leading white space, a sign, `0x` for
-/// hexadecimal, then as many digits as there are. NaN when there are none.
-/// Digits beyond what an f64 holds exactly are not rounded the way
-/// JavaScript does, so more than 15 significant decimal digits (13 hex)
-/// give `None`.
+/// `parseInt(s)` without a radix, as JavaScriptCore computes it: leading
+/// white space, a sign, `0x` for hexadecimal, then as many digits as there
+/// are, NaN when there are none. Digits are summed in doubles; a sum of 2^53
+/// or more is redone: decimal digits read as a decimal literal (rounded
+/// once), hexadecimal ones summed from the last digit up.
 pub fn parse_int(s: &str) -> Option<f64> {
     let s = s.trim_start_matches(is_space);
     let (negative, s) = match s.as_bytes().first() {
@@ -57,19 +53,41 @@ pub fn parse_int(s: &str) -> Option<f64> {
     if digits.is_empty() {
         return Some(f64::NAN);
     }
-    let significant = digits.trim_start_matches('0');
-    let limit = if radix == 16 { 13 } else { 15 };
-    if significant.len() > limit {
-        return None;
+    let mut number = 0.0f64;
+    for c in digits.chars() {
+        number = number * radix as f64 + c.to_digit(radix).unwrap() as f64;
     }
-    let value = if significant.is_empty() { 0 } else { u64::from_str_radix(significant, radix).ok()? };
-    let value = value as f64;
-    Some(if negative { -value } else { value })
+    if number >= MANTISSA_OVERFLOW {
+        number = if radix == 10 { digits.parse::<f64>().unwrap_or(f64::INFINITY) } else { parse_int_overflow(digits, radix) };
+    }
+    Some(if negative { -number } else { number })
+}
+
+/// 2^53: from here on a sum of digits in doubles is no longer exact.
+const MANTISSA_OVERFLOW: f64 = 9_007_199_254_740_992.0;
+
+/// JavaScriptCore's parseIntOverflow, for radixes that are powers of two:
+/// the digits summed from the last one up, each times its power.
+fn parse_int_overflow(digits: &str, radix: u32) -> f64 {
+    let mut number = 0.0f64;
+    let mut multiplier = 1.0f64;
+    for c in digits.chars().rev() {
+        if multiplier == f64::INFINITY {
+            if c != '0' {
+                number = f64::INFINITY;
+                break;
+            }
+        } else {
+            number += c.to_digit(radix).unwrap() as f64 * multiplier;
+        }
+        multiplier *= radix as f64;
+    }
+    number
 }
 
 /// `String(x)` for a number: the shortest digits that read back as `x`,
-/// written as ECMA-262's Number::toString writes them. `None` where the
-/// shortest form has more than 15 significant digits (see the module).
+/// written as ECMA-262's Number::toString writes them (Rust's `{:e}` gives
+/// the same shortest, nearest digits). Always `Some`.
 pub fn number_to_string(x: f64) -> Option<String> {
     if x.is_nan() {
         return Some("NaN".into());
@@ -89,12 +107,29 @@ pub fn number_to_string(x: f64) -> Option<String> {
     // Rust's `{:e}` gives the shortest digits that read back: d.ddddde<exp>.
     let formatted = format!("{x:e}");
     let (mantissa, exponent) = formatted.split_once('e')?;
-    let digits: String = mantissa.chars().filter(|c| *c != '.').collect();
-    if digits.len() > 15 {
-        return None;
+    let mut digits: String = mantissa.chars().filter(|c| *c != '.').collect();
+    let mut exponent: i32 = exponent.parse().ok()?;
+    // Where x lies halfway between two shortest forms, ECMA-262 takes the
+    // even one; Rust takes the upper. A tie is an exact expansion of one
+    // digit more, ending in 5 (a double's has at most 767 digits).
+    if digits.len() >= 2 {
+        let exact = format!("{x:.800e}");
+        let (exact_mantissa, exact_exponent) = exact.split_once('e')?;
+        let exact_digits: String = exact_mantissa.chars().filter(|c| *c != '.').collect();
+        let exact_digits = exact_digits.trim_end_matches('0');
+        if exact_digits.len() == digits.len() + 1 && exact_digits.ends_with('5') {
+            let lower = &exact_digits[..digits.len()];
+            let even = (lower.as_bytes()[lower.len() - 1] - b'0').is_multiple_of(2);
+            let lower_exponent: i32 = exact_exponent.parse().ok()?;
+            let reads_back = format!("{}.{}e{lower_exponent}", &lower[..1], &lower[1..]).parse::<f64>().ok() == Some(x);
+            if even && reads_back {
+                digits = lower.to_string();
+                exponent = lower_exponent;
+            }
+        }
     }
     let k = digits.len() as i32;
-    let n = exponent.parse::<i32>().ok()? + 1;
+    let n = exponent + 1;
     let body = if k <= n && n <= 21 {
         format!("{digits}{}", "0".repeat((n - k) as usize))
     } else if 0 < n && n <= 21 {
@@ -118,20 +153,24 @@ pub fn json_string(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 2);
     out.push('"');
     for c in s.chars() {
-        match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\u{8}' => out.push_str("\\b"),
-            '\u{c}' => out.push_str("\\f"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
-            c => out.push(c),
-        }
+        push_json_char(&mut out, c);
     }
     out.push('"');
     out
+}
+
+fn push_json_char(out: &mut String, c: char) {
+    match c {
+        '"' => out.push_str("\\\""),
+        '\\' => out.push_str("\\\\"),
+        '\u{8}' => out.push_str("\\b"),
+        '\u{c}' => out.push_str("\\f"),
+        '\n' => out.push_str("\\n"),
+        '\r' => out.push_str("\\r"),
+        '\t' => out.push_str("\\t"),
+        c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+        c => out.push(c),
+    }
 }
 
 /// `JSON.stringify(x)` for a number: `null` for NaN and the infinities.
@@ -325,17 +364,80 @@ fn incomplete_tail(bytes: &[u8]) -> usize {
     0
 }
 
+/// A JavaScript string: UTF-16 code units, lone surrogates and all.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Hash)]
+pub struct JsString(pub Vec<u16>);
+
+impl JsString {
+    pub fn new(s: &str) -> JsString {
+        JsString(s.encode_utf16().collect())
+    }
+
+    /// The string as it crosses into UTF-8 (console.log, a Response body,
+    /// a path, the PTY): each lone surrogate becomes U+FFFD.
+    pub fn lossy(&self) -> String {
+        String::from_utf16_lossy(&self.0)
+    }
+
+    /// The string, if it holds no lone surrogate.
+    pub fn to_str(&self) -> Option<String> {
+        String::from_utf16(&self.0).ok()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    pub fn starts_with(&self, prefix: &JsString) -> bool {
+        self.0.starts_with(&prefix.0)
+    }
+
+    pub fn is(&self, s: &str) -> bool {
+        self.0.iter().copied().eq(s.encode_utf16())
+    }
+
+    /// `JSON.stringify(s)`: a lone surrogate written as `\udxxx`.
+    pub fn json(&self) -> String {
+        let mut out = String::with_capacity(self.0.len() + 2);
+        out.push('"');
+        for c in char::decode_utf16(self.0.iter().copied()) {
+            match c {
+                Ok(c) => push_json_char(&mut out, c),
+                Err(lone) => out.push_str(&format!("\\u{:04x}", lone.unpaired_surrogate())),
+            }
+        }
+        out.push('"');
+        out
+    }
+}
+
+impl From<&str> for JsString {
+    fn from(s: &str) -> JsString {
+        JsString::new(s)
+    }
+}
+
+/// What JavaScript throws where it makes a string or a number of an object
+/// JSON.parse made with a `toString` of its own (which is no function).
+pub const NO_DEFAULT_VALUE: &str = "No default value";
+
 /// A value `JSON.parse` gives.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Json {
     Null,
     Bool(bool),
     Number(f64),
-    String(String),
+    String(JsString),
     Array(Vec<Json>),
     /// The members in the order written; a name written twice keeps its
     /// first place and its last value, as JSON.parse keeps it.
-    Object(Vec<(String, Json)>),
+    Object(Vec<(JsString, Json)>),
+    /// An array (or an object) nested deeper than [`BUILT_DEPTH`]: read
+    /// and checked as JSON.parse reads it, but not kept. JavaScript cannot
+    /// look at it: what the server does with a value nested that deep
+    /// (`JSON.stringify`, `String()` of an array) throws RangeError long
+    /// before it gets there.
+    Deep { array: bool },
 }
 
 /// What `JSON.parse(text)` does with a text.
@@ -344,18 +446,48 @@ pub enum Parsed {
     Value(Json),
     /// JSON.parse throws (a SyntaxError).
     Invalid,
-    /// Not reproduced: a lone surrogate in a string (a JavaScript string can
-    /// hold one, a Rust one cannot), or nesting deeper than 400.
-    Unsupported,
 }
 
-/// `JSON.parse(text)`.
+/// What JavaScriptCore throws where it would recurse too deep (a
+/// RangeError).
+pub const STACK_OVERFLOW: &str = "Maximum call stack size exceeded.";
+
+/// How deep `JSON.stringify` goes: arrays and objects nested 40000 deep
+/// (the value given counting as one) are written, one more is RangeError
+/// (JavaScriptCore's own count, the same whatever the stack holds: bun
+/// 1.4.5).
+pub const STRINGIFY_DEPTH: usize = 40000;
+
+/// How deep `String()` (and so `Number()`) of an array goes, through
+/// `Array.prototype.join`, in wtx.mjs's handlers: arrays nested this deep
+/// are joined, one more is RangeError; an object stops it ("[object
+/// Object]"). JavaScriptCore joins until the native stack runs low, so the
+/// count depends on what the stack holds already: measured under bun 1.4.5
+/// on Linux x64, 4244 in `POST /sessions/:key`, 4254 in a WebSocket's
+/// message handler (4256 at the top of a script, 9 fewer under 100 frames
+/// of a JavaScript function). Another machine or another bun moves the
+/// TypeScript's own count by some levels; the Rust keeps these.
+pub const JOIN_DEPTH_CREATE: usize = 4244;
+/// See [`JOIN_DEPTH_CREATE`].
+pub const JOIN_DEPTH_MESSAGE: usize = 4254;
+
+/// How deep the parser builds what it reads: deep enough for any value
+/// the server stringifies (a member of what was parsed) to be written in
+/// full or found too deep. JSON.parse itself goes as deep as memory lets
+/// it, and so does the parser, keeping one byte per level beyond this.
+pub const BUILT_DEPTH: usize = STRINGIFY_DEPTH + 2;
+
+/// From how many members an object being read finds a name through a hash
+/// of the names (a name written again replaces its value in place).
+const INDEXED_MEMBERS: usize = 16;
+
+/// `JSON.parse(text)`: as deep as the text goes, and in time linear in its
+/// length (JavaScriptCore's own is).
 pub fn json_parse(text: &str) -> Parsed {
-    let mut parser = JsonParser { b: text.as_bytes(), at: 0, depth: 0 };
+    let mut parser = JsonParser { text, b: text.as_bytes(), at: 0 };
     parser.space();
-    let value = match parser.value() {
-        Ok(value) => value,
-        Err(outcome) => return outcome,
+    let Ok(value) = parser.value() else {
+        return Parsed::Invalid;
     };
     parser.space();
     if parser.at != parser.b.len() {
@@ -365,9 +497,45 @@ pub fn json_parse(text: &str) -> Parsed {
 }
 
 struct JsonParser<'a> {
+    text: &'a str,
     b: &'a [u8],
     at: usize,
-    depth: usize,
+}
+
+/// An array or an object the parser is inside of.
+enum Open {
+    Array(Vec<Json>),
+    Object(Members),
+}
+
+/// An object's members as they are read, and the name whose value comes
+/// next.
+struct Members {
+    list: Vec<(JsString, Json)>,
+    index: Option<std::collections::HashMap<JsString, usize>>,
+    name: JsString,
+}
+
+impl Members {
+    fn add(&mut self, value: Json) {
+        let name = std::mem::take(&mut self.name);
+        if self.index.is_none() && self.list.len() >= INDEXED_MEMBERS {
+            self.index = Some(self.list.iter().enumerate().map(|(i, (n, _))| (n.clone(), i)).collect());
+        }
+        let found = match &self.index {
+            Some(index) => index.get(&name).copied(),
+            None => self.list.iter().position(|(n, _)| *n == name),
+        };
+        match found {
+            Some(at) => self.list[at].1 = value,
+            None => {
+                if let Some(index) = &mut self.index {
+                    index.insert(name.clone(), self.list.len());
+                }
+                self.list.push((name, value));
+            }
+        }
+    }
 }
 
 impl JsonParser<'_> {
@@ -377,96 +545,155 @@ impl JsonParser<'_> {
         }
     }
 
-    fn eat(&mut self, word: &str) -> Result<(), Parsed> {
+    fn eat(&mut self, word: &str) -> Result<(), ()> {
         if self.b[self.at..].starts_with(word.as_bytes()) {
             self.at += word.len();
             Ok(())
         } else {
-            Err(Parsed::Invalid)
+            Err(())
         }
     }
 
-    fn value(&mut self) -> Result<Json, Parsed> {
+    /// A value, the parser at its first byte. Arrays and objects are
+    /// followed with a stack of their own, not by recursion.
+    fn value(&mut self) -> Result<Json, ()> {
+        let mut open: Vec<Open> = Vec::new();
+        loop {
+            let mut value = match self.b.get(self.at) {
+                Some(&c @ (b'[' | b'{')) => {
+                    let array = c == b'[';
+                    if open.len() >= BUILT_DEPTH {
+                        self.skip()?;
+                        Json::Deep { array }
+                    } else {
+                        self.at += 1;
+                        self.space();
+                        if array && self.b.get(self.at) == Some(&b']') {
+                            self.at += 1;
+                            Json::Array(Vec::new())
+                        } else if !array && self.b.get(self.at) == Some(&b'}') {
+                            self.at += 1;
+                            Json::Object(Vec::new())
+                        } else {
+                            open.push(if array { Open::Array(Vec::new()) } else { Open::Object(Members { list: Vec::new(), index: None, name: self.name()? }) });
+                            continue;
+                        }
+                    }
+                }
+                _ => self.scalar()?,
+            };
+            // The value goes into what holds it; then on to the next value,
+            // or out of each array and object it ends.
+            loop {
+                let Some(top) = open.last_mut() else {
+                    return Ok(value);
+                };
+                match top {
+                    Open::Array(items) => items.push(value),
+                    Open::Object(members) => members.add(value),
+                }
+                self.space();
+                let closes = match (self.b.get(self.at), &mut *top) {
+                    (Some(b','), Open::Array(_)) => false,
+                    (Some(b','), Open::Object(members)) => {
+                        self.at += 1;
+                        self.space();
+                        members.name = self.name()?;
+                        break;
+                    }
+                    (Some(b']'), Open::Array(_)) | (Some(b'}'), Open::Object(_)) => true,
+                    _ => return Err(()),
+                };
+                self.at += 1;
+                if !closes {
+                    self.space();
+                    break;
+                }
+                value = match open.pop() {
+                    Some(Open::Array(items)) => Json::Array(items),
+                    Some(Open::Object(members)) => Json::Object(members.list),
+                    None => return Err(()),
+                };
+            }
+        }
+    }
+
+    /// A member's name and its colon, the parser at the opening quote.
+    fn name(&mut self) -> Result<JsString, ()> {
+        if self.b.get(self.at) != Some(&b'"') {
+            return Err(());
+        }
+        let name = self.string()?;
+        self.space();
+        self.eat(":")?;
+        self.space();
+        Ok(name)
+    }
+
+    fn scalar(&mut self) -> Result<Json, ()> {
         match self.b.get(self.at) {
             Some(b'n') => self.eat("null").map(|_| Json::Null),
             Some(b't') => self.eat("true").map(|_| Json::Bool(true)),
             Some(b'f') => self.eat("false").map(|_| Json::Bool(false)),
             Some(b'"') => self.string().map(Json::String),
-            Some(b'[') => {
-                self.nest()?;
-                self.at += 1;
-                let mut items = Vec::new();
-                self.space();
-                if self.b.get(self.at) == Some(&b']') {
-                    self.at += 1;
-                } else {
-                    loop {
-                        self.space();
-                        items.push(self.value()?);
-                        self.space();
-                        match self.b.get(self.at) {
-                            Some(b',') => self.at += 1,
-                            Some(b']') => {
-                                self.at += 1;
-                                break;
-                            }
-                            _ => return Err(Parsed::Invalid),
-                        }
-                    }
-                }
-                self.depth -= 1;
-                Ok(Json::Array(items))
-            }
-            Some(b'{') => {
-                self.nest()?;
-                self.at += 1;
-                let mut members: Vec<(String, Json)> = Vec::new();
-                self.space();
-                if self.b.get(self.at) == Some(&b'}') {
-                    self.at += 1;
-                } else {
-                    loop {
-                        self.space();
-                        if self.b.get(self.at) != Some(&b'"') {
-                            return Err(Parsed::Invalid);
-                        }
-                        let name = self.string()?;
-                        self.space();
-                        self.eat(":")?;
-                        self.space();
-                        let value = self.value()?;
-                        match members.iter_mut().find(|(n, _)| *n == name) {
-                            Some(member) => member.1 = value,
-                            None => members.push((name, value)),
-                        }
-                        self.space();
-                        match self.b.get(self.at) {
-                            Some(b',') => self.at += 1,
-                            Some(b'}') => {
-                                self.at += 1;
-                                break;
-                            }
-                            _ => return Err(Parsed::Invalid),
-                        }
-                    }
-                }
-                self.depth -= 1;
-                Ok(Json::Object(members))
-            }
             Some(b'-' | b'0'..=b'9') => self.number(),
-            _ => Err(Parsed::Invalid),
+            _ => Err(()),
         }
     }
 
-    fn nest(&mut self) -> Result<(), Parsed> {
-        self.depth += 1;
-        if self.depth > 400 {
-            return Err(Parsed::Unsupported);
+    /// An array or an object read through and checked, not kept: one byte
+    /// for each level it is inside of.
+    fn skip(&mut self) -> Result<(), ()> {
+        let mut open: Vec<bool> = Vec::new();
+        loop {
+            match self.b.get(self.at) {
+                Some(&c @ (b'[' | b'{')) => {
+                    let array = c == b'[';
+                    self.at += 1;
+                    self.space();
+                    if self.b.get(self.at) == Some(if array { &b']' } else { &b'}' }) {
+                        self.at += 1;
+                    } else {
+                        open.push(array);
+                        if !array {
+                            self.name()?;
+                        }
+                        continue;
+                    }
+                }
+                _ => {
+                    self.scalar()?;
+                }
+            }
+            loop {
+                let Some(&array) = open.last() else {
+                    return Ok(());
+                };
+                self.space();
+                match self.b.get(self.at) {
+                    Some(b',') => {
+                        self.at += 1;
+                        self.space();
+                        if !array {
+                            self.name()?;
+                        }
+                        break;
+                    }
+                    Some(b']') if array => {
+                        self.at += 1;
+                        open.pop();
+                    }
+                    Some(b'}') if !array => {
+                        self.at += 1;
+                        open.pop();
+                    }
+                    _ => return Err(()),
+                }
+            }
         }
-        Ok(())
     }
 
-    fn number(&mut self) -> Result<Json, Parsed> {
+    fn number(&mut self) -> Result<Json, ()> {
         let start = self.at;
         let digits = |p: &mut Self| {
             let from = p.at;
@@ -483,12 +710,12 @@ impl JsonParser<'_> {
             Some(b'1'..=b'9') => {
                 digits(self);
             }
-            _ => return Err(Parsed::Invalid),
+            _ => return Err(()),
         }
         if self.b.get(self.at) == Some(&b'.') {
             self.at += 1;
             if digits(self) == 0 {
-                return Err(Parsed::Invalid);
+                return Err(());
             }
         }
         if matches!(self.b.get(self.at), Some(b'e' | b'E')) {
@@ -497,91 +724,85 @@ impl JsonParser<'_> {
                 self.at += 1;
             }
             if digits(self) == 0 {
-                return Err(Parsed::Invalid);
+                return Err(());
             }
         }
-        let text = std::str::from_utf8(&self.b[start..self.at]).map_err(|_| Parsed::Invalid)?;
-        text.parse::<f64>().map(Json::Number).map_err(|_| Parsed::Invalid)
+        let text = std::str::from_utf8(&self.b[start..self.at]).map_err(|_| ())?;
+        text.parse::<f64>().map(Json::Number).map_err(|_| ())
     }
 
-    fn string(&mut self) -> Result<String, Parsed> {
+    fn string(&mut self) -> Result<JsString, ()> {
         self.at += 1;
-        let mut out = String::new();
+        let mut out: Vec<u16> = Vec::new();
         loop {
-            let Some(&byte) = self.b.get(self.at) else { return Err(Parsed::Invalid) };
+            let Some(&byte) = self.b.get(self.at) else {
+                return Err(());
+            };
             match byte {
                 b'"' => {
                     self.at += 1;
-                    return Ok(out);
+                    return Ok(JsString(out));
                 }
-                0x00..=0x1f => return Err(Parsed::Invalid),
+                0x00..=0x1f => return Err(()),
                 b'\\' => {
                     self.at += 1;
-                    let Some(&escape) = self.b.get(self.at) else { return Err(Parsed::Invalid) };
+                    let Some(&escape) = self.b.get(self.at) else {
+                        return Err(());
+                    };
                     self.at += 1;
-                    match escape {
-                        b'"' => out.push('"'),
-                        b'\\' => out.push('\\'),
-                        b'/' => out.push('/'),
-                        b'b' => out.push('\u{8}'),
-                        b'f' => out.push('\u{c}'),
-                        b'n' => out.push('\n'),
-                        b'r' => out.push('\r'),
-                        b't' => out.push('\t'),
-                        b'u' => {
-                            let unit = self.hex4()?;
-                            if (0xd800..0xdc00).contains(&unit) {
-                                // A pair, or a lone surrogate (which a Rust string cannot hold).
-                                if self.b[self.at..].starts_with(b"\\u") {
-                                    self.at += 2;
-                                    let low = self.hex4()?;
-                                    if (0xdc00..0xe000).contains(&low) {
-                                        let c = 0x10000 + ((unit - 0xd800) << 10) + (low - 0xdc00);
-                                        out.push(char::from_u32(c).ok_or(Parsed::Invalid)?);
-                                        continue;
-                                    }
-                                }
-                                return Err(Parsed::Unsupported);
-                            }
-                            if (0xdc00..0xe000).contains(&unit) {
-                                return Err(Parsed::Unsupported);
-                            }
-                            out.push(char::from_u32(unit).ok_or(Parsed::Invalid)?);
-                        }
-                        _ => return Err(Parsed::Invalid),
-                    }
+                    let unit = match escape {
+                        b'"' => b'"' as u16,
+                        b'\\' => b'\\' as u16,
+                        b'/' => b'/' as u16,
+                        b'b' => 8,
+                        b'f' => 12,
+                        b'n' => 10,
+                        b'r' => 13,
+                        b't' => 9,
+                        // A unit, which may be half of a pair or a lone surrogate.
+                        b'u' => self.hex4()? as u16,
+                        _ => return Err(()),
+                    };
+                    out.push(unit);
                 }
                 _ => {
-                    // The text is a Rust string: a whole character at a time.
-                    let rest = std::str::from_utf8(&self.b[self.at..]).map_err(|_| Parsed::Invalid)?;
-                    let c = rest.chars().next().ok_or(Parsed::Invalid)?;
-                    out.push(c);
+                    // The text is a Rust string: a whole character at a
+                    // time (`at` is on a character's first byte here).
+                    let c = self.text.get(self.at..).and_then(|rest| rest.chars().next()).ok_or(())?;
+                    let mut units = [0u16; 2];
+                    out.extend_from_slice(c.encode_utf16(&mut units));
                     self.at += c.len_utf8();
                 }
             }
         }
     }
 
-    fn hex4(&mut self) -> Result<u32, Parsed> {
-        let digits = self.b.get(self.at..self.at + 4).ok_or(Parsed::Invalid)?;
-        let text = std::str::from_utf8(digits).map_err(|_| Parsed::Invalid)?;
+    fn hex4(&mut self) -> Result<u32, ()> {
+        let digits = self.b.get(self.at..self.at + 4).ok_or(())?;
+        let text = std::str::from_utf8(digits).map_err(|_| ())?;
         if !text.bytes().all(|b| b.is_ascii_hexdigit()) {
-            return Err(Parsed::Invalid);
+            return Err(());
         }
         self.at += 4;
-        u32::from_str_radix(text, 16).map_err(|_| Parsed::Invalid)
+        u32::from_str_radix(text, 16).map_err(|_| ())
     }
 }
 
 impl Json {
     /// `value.name` for an object; `undefined` (None) for anything else and
     /// for a name it does not have. (No object here has a prototype member
-    /// of the names the server looks up: cmd, cwd, cols, rows, type, t.)
+    /// of the names the server looks up: cmd, cwd, cols, rows, type, t,
+    /// length.)
     pub fn get(&self, name: &str) -> Option<&Json> {
         match self {
-            Json::Object(members) => members.iter().find(|(n, _)| n == name).map(|(_, v)| v),
+            Json::Object(members) => members.iter().find(|(n, _)| n.is(name)).map(|(_, v)| v),
             _ => None,
         }
+    }
+
+    /// Whether this is the string `s`.
+    pub fn is_str(&self, s: &str) -> bool {
+        matches!(self, Json::String(text) if text.is(s))
     }
 
     /// ToBoolean.
@@ -591,27 +812,71 @@ impl Json {
             Json::Bool(b) => *b,
             Json::Number(x) => !(*x == 0.0 || x.is_nan()),
             Json::String(s) => !s.is_empty(),
-            Json::Array(_) | Json::Object(_) => true,
+            Json::Array(_) | Json::Object(_) | Json::Deep { .. } => true,
         }
     }
 
-    /// `Number(value)` (ToNumber). `None` for an array or an object, whose
-    /// conversion goes through their own methods.
-    pub fn to_number(&self) -> Option<f64> {
-        match self {
-            Json::Null => Some(0.0),
-            Json::Bool(b) => Some(if *b { 1.0 } else { 0.0 }),
-            Json::Number(x) => Some(*x),
-            Json::String(s) => string_to_number(s),
-            Json::Array(_) | Json::Object(_) => None,
-        }
+    /// `Number(value)` (ToNumber); an array or an object through its
+    /// toString, which throws [`NO_DEFAULT_VALUE`] for an object with a
+    /// `toString` of its own, and [`STACK_OVERFLOW`] for arrays nested
+    /// deeper than `join_depth` ([`JOIN_DEPTH_CREATE`]).
+    pub fn to_number(&self, join_depth: usize) -> Result<f64, &'static str> {
+        Ok(match self {
+            Json::Null => 0.0,
+            Json::Bool(b) => f64::from(u8::from(*b)),
+            Json::Number(x) => *x,
+            Json::String(s) => match s.to_str() {
+                Some(s) => string_to_number(&s).unwrap_or(f64::NAN),
+                None => f64::NAN,
+            },
+            Json::Array(_) | Json::Object(_) | Json::Deep { .. } => return Json::String(self.to_js_string(join_depth)?).to_number(join_depth),
+        })
+    }
+
+    /// `String(value)` (ToString), as a template literal or `join` makes it:
+    /// RangeError ([`STACK_OVERFLOW`]) for arrays nested deeper than
+    /// `join_depth`.
+    pub fn to_js_string(&self, join_depth: usize) -> Result<JsString, &'static str> {
+        self.joined(0, join_depth)
+    }
+
+    /// ToString of a value `arrays` arrays deep in the join under way.
+    fn joined(&self, arrays: usize, join_depth: usize) -> Result<JsString, &'static str> {
+        Ok(match self {
+            Json::Null => JsString::new("null"),
+            Json::Bool(b) => JsString::new(if *b { "true" } else { "false" }),
+            Json::Number(x) => JsString::new(&number_to_string(*x).unwrap_or_default()),
+            Json::String(s) => s.clone(),
+            Json::Array(items) => {
+                if arrays >= join_depth {
+                    return Err(STACK_OVERFLOW);
+                }
+                let mut out = Vec::new();
+                for (i, item) in items.iter().enumerate() {
+                    if i > 0 {
+                        out.push(b',' as u16);
+                    }
+                    if *item != Json::Null {
+                        out.extend(item.joined(arrays + 1, join_depth)?.0);
+                    }
+                }
+                JsString(out)
+            }
+            // Only an array this deep inside arrays reaches one.
+            Json::Deep { .. } => return Err(STACK_OVERFLOW),
+            Json::Object(members) => {
+                if members.iter().any(|(n, _)| n.is("toString")) {
+                    return Err(NO_DEFAULT_VALUE);
+                }
+                JsString::new("[object Object]")
+            }
+        })
     }
 }
 
 /// `Number(s)` for a string (StringToNumber): white space around it,
 /// nothing for 0, Infinity, 0x, 0o and 0b integers, or a decimal literal;
-/// NaN for anything else. `None` for a 0x, 0o or 0b integer of more than 53
-/// bits, which this does not round.
+/// NaN for anything else. Always `Some`.
 pub fn string_to_number(s: &str) -> Option<f64> {
     let t = trim(s);
     if t.is_empty() {
@@ -635,8 +900,14 @@ pub fn string_to_number(s: &str) -> Option<f64> {
             if !digits.chars().all(|c| c.is_digit(radix)) {
                 return Some(f64::NAN);
             }
-            let value = u128::from_str_radix(digits.trim_start_matches('0').get(..).filter(|d| !d.is_empty()).unwrap_or("0"), radix).ok()?;
-            return (value < (1u128 << 53)).then_some(value as f64);
+            let mut number = 0.0f64;
+            for c in digits.chars() {
+                number = number * radix as f64 + c.to_digit(radix).unwrap() as f64;
+            }
+            if number >= MANTISSA_OVERFLOW {
+                number = parse_int_overflow(digits, radix);
+            }
+            return Some(number);
         }
     }
     // [+-]? (digits [. digits?] | . digits) ([eE] [+-]? digits)?
@@ -672,26 +943,101 @@ pub fn string_to_number(s: &str) -> Option<f64> {
     t.parse::<f64>().ok().or(Some(f64::NAN))
 }
 
-/// `JSON.stringify(value)`. `None` for a number whose spelling this module
-/// does not reproduce.
-pub fn json_stringify(value: &Json) -> Option<String> {
-    Some(match value {
-        Json::Null => "null".into(),
-        Json::Bool(b) => b.to_string(),
-        Json::Number(x) => json_number(*x)?,
-        Json::String(s) => json_string(s),
-        Json::Array(items) => format!("[{}]", items.iter().map(json_stringify).collect::<Option<Vec<_>>>()?.join(",")),
-        Json::Object(members) => {
-            // Names that are array indices come first, in numeric order, as
-            // JavaScript orders an object's own keys.
-            let index = |name: &str| -> Option<u32> { (name == "0" || (!name.starts_with('0') && !name.is_empty() && name.bytes().all(|b| b.is_ascii_digit()))).then(|| name.parse::<u32>().ok()).flatten().filter(|n| *n != u32::MAX) };
-            let mut ordered: Vec<&(String, Json)> = members.iter().filter(|(n, _)| index(n).is_some()).collect();
-            ordered.sort_by_key(|(n, _)| index(n));
-            ordered.extend(members.iter().filter(|(n, _)| index(n).is_none()));
-            let parts = ordered.iter().map(|(n, v)| Some(format!("{}:{}", json_string(n), json_stringify(v)?))).collect::<Option<Vec<_>>>()?;
-            format!("{{{}}}", parts.join(","))
+/// `JSON.stringify(value)`; RangeError ([`STACK_OVERFLOW`]) where arrays
+/// and objects nest deeper than [`STRINGIFY_DEPTH`].
+pub fn json_stringify(value: &Json) -> Result<String, &'static str> {
+    json_stringify_inside(value, 0)
+}
+
+/// `JSON.stringify` of a value written inside `outer` arrays and objects
+/// (`JSON.stringify({ t: value })` has it inside one).
+pub fn json_stringify_inside(value: &Json, outer: usize) -> Result<String, &'static str> {
+    let mut out = String::new();
+    stringify(value, None, 0, outer, &mut out)?;
+    Ok(out)
+}
+
+/// `JSON.stringify(value, null, indent)`, the value `level` deep already.
+pub fn json_stringify_pretty(value: &Json, indent: &str, level: usize) -> Result<String, &'static str> {
+    let mut out = String::new();
+    stringify(value, Some(indent), level, level, &mut out)?;
+    Ok(out)
+}
+
+/// An object's own keys in JavaScript's order: array indices first, in
+/// numeric order, then the rest as they were made.
+fn ordered(members: &[(JsString, Json)]) -> Vec<&(JsString, Json)> {
+    let index = |name: &JsString| -> Option<u32> {
+        let name = name.to_str()?;
+        let canonical = name == "0" || (!name.starts_with('0') && !name.is_empty() && name.bytes().all(|b| b.is_ascii_digit()));
+        canonical.then(|| name.parse::<u32>().ok()).flatten().filter(|n| *n != u32::MAX)
+    };
+    let mut list: Vec<&(JsString, Json)> = members.iter().filter(|(n, _)| index(n).is_some()).collect();
+    list.sort_by_key(|(n, _)| index(n));
+    list.extend(members.iter().filter(|(n, _)| index(n).is_none()));
+    list
+}
+
+/// The value written at `level` (for the indent), `depth` arrays and
+/// objects deep.
+fn stringify(value: &Json, indent: Option<&str>, level: usize, depth: usize, out: &mut String) -> Result<(), &'static str> {
+    if matches!(value, Json::Array(_) | Json::Object(_) | Json::Deep { .. }) && depth >= STRINGIFY_DEPTH {
+        return Err(STACK_OVERFLOW);
+    }
+    let newline = |out: &mut String, level: usize| {
+        if let Some(indent) = indent {
+            out.push('\n');
+            for _ in 0..level {
+                out.push_str(indent);
+            }
         }
-    })
+    };
+    match value {
+        Json::Null => out.push_str("null"),
+        Json::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
+        Json::Number(x) => out.push_str(&json_number(*x).unwrap_or_default()),
+        Json::String(s) => out.push_str(&s.json()),
+        // Deeper than anything written: the check above has thrown.
+        Json::Deep { .. } => return Err(STACK_OVERFLOW),
+        Json::Array(items) => {
+            if items.is_empty() {
+                out.push_str("[]");
+                return Ok(());
+            }
+            out.push('[');
+            for (i, item) in items.iter().enumerate() {
+                if i > 0 {
+                    out.push(',');
+                }
+                newline(out, level + 1);
+                stringify(item, indent, level + 1, depth + 1, out)?;
+            }
+            newline(out, level);
+            out.push(']');
+        }
+        Json::Object(members) => {
+            if members.is_empty() {
+                out.push_str("{}");
+                return Ok(());
+            }
+            out.push('{');
+            for (i, (name, item)) in ordered(members).into_iter().enumerate() {
+                if i > 0 {
+                    out.push(',');
+                }
+                newline(out, level + 1);
+                out.push_str(&name.json());
+                out.push(':');
+                if indent.is_some() {
+                    out.push(' ');
+                }
+                stringify(item, indent, level + 1, depth + 1, out)?;
+            }
+            newline(out, level);
+            out.push('}');
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -785,15 +1131,95 @@ mod tests {
     #[test]
     fn json_parse_is_javascripts() {
         let data = testdata::js();
-        let mut unsupported = 0;
         for case in list(&data, "jsonParse") {
             match json_parse(text(&case[0])) {
-                Parsed::Value(value) => assert_eq!(json_stringify(&value).as_deref(), case[1].as_str(), "JSON.parse({:?})", case[0]),
+                Parsed::Value(value) => assert_eq!(json_stringify(&value).ok().as_deref(), case[1].as_str(), "JSON.parse({:?})", case[0]),
                 Parsed::Invalid => assert!(case[1].is_null(), "JSON.parse({:?}) does not throw", case[0]),
-                Parsed::Unsupported => unsupported += 1,
             }
         }
-        assert!(unsupported < 150, "{unsupported} unsupported");
+    }
+
+    /// Runs `f` on a thread with the server's stack (values 40000 deep are
+    /// written and dropped by recursion).
+    fn deep_stack(f: impl FnOnce() + Send + 'static) {
+        std::thread::Builder::new().stack_size(512 << 20).spawn(f).unwrap().join().unwrap();
+    }
+
+    fn arrays(depth: usize, inner: &str) -> String {
+        format!("{}{inner}{}", "[".repeat(depth), "]".repeat(depth))
+    }
+
+    #[test]
+    fn an_object_of_many_members_is_read_in_linear_time() {
+        // 200k members, half of them written twice: quadratic, this took
+        // minutes (100k took 41 s); JavaScriptCore takes a tenth of one.
+        let mut text = String::from("{");
+        for i in 0..100_000 {
+            text.push_str(&format!("\"k{i}\":{i},\"{i}\":{i},"));
+        }
+        for i in 0..100_000 {
+            text.push_str(&format!("\"k{i}\":-{i},"));
+        }
+        text.push_str("\"type\":\"ping\"}");
+        let started = std::time::Instant::now();
+        let Parsed::Value(value) = json_parse(&text) else { panic!("parsed") };
+        let took = started.elapsed();
+        assert!(took < std::time::Duration::from_secs(2), "{took:?}");
+        let Json::Object(members) = &value else { panic!("an object") };
+        // A name written twice keeps its first place and its last value.
+        assert_eq!(members.len(), 200_001);
+        assert_eq!(members[0], (JsString::new("k0"), Json::Number(-0.0)));
+        assert_eq!(members[2], (JsString::new("k1"), Json::Number(-1.0)));
+        assert!(value.get("type").is_some_and(|t| t.is_str("ping")));
+        // Index names first, in order, as JavaScript lists them.
+        let written = json_stringify(&value).unwrap();
+        assert!(written.starts_with("{\"0\":0,\"1\":1,"), "{}", &written[..40]);
+        assert!(started.elapsed() < std::time::Duration::from_secs(4), "{:?}", started.elapsed());
+    }
+
+    #[test]
+    fn json_nested_deeper_than_javascript_writes_it() {
+        deep_stack(|| {
+            for depth in [3_000, 50_000, 2_000_000] {
+                assert!(matches!(json_parse(&arrays(depth, "")), Parsed::Value(Json::Array(_))), "{depth}");
+                assert_eq!(json_parse(&format!("{}{}", "[".repeat(depth), "]".repeat(depth - 1))), Parsed::Invalid, "{depth}");
+                assert_eq!(json_parse(&arrays(depth, "1,")), Parsed::Invalid, "{depth}");
+                let objects = format!("{}1{}", "{\"a\":".repeat(depth), "}".repeat(depth));
+                assert!(matches!(json_parse(&objects), Parsed::Value(Json::Object(_))), "{depth}");
+            }
+            // JSON.stringify: 40000 deep, the value counting as one.
+            let parse = |text: &str| match json_parse(text) {
+                Parsed::Value(value) => value,
+                Parsed::Invalid => panic!("invalid"),
+            };
+            let ok = parse(&arrays(STRINGIFY_DEPTH, "1"));
+            assert_eq!(json_stringify(&ok).unwrap(), arrays(STRINGIFY_DEPTH, "1"));
+            assert_eq!(json_stringify(&parse(&arrays(STRINGIFY_DEPTH + 1, ""))), Err(STACK_OVERFLOW));
+            assert_eq!(json_stringify_inside(&parse(&arrays(STRINGIFY_DEPTH - 1, "")), 1).unwrap(), arrays(STRINGIFY_DEPTH - 1, ""));
+            assert_eq!(json_stringify_inside(&parse(&arrays(STRINGIFY_DEPTH, "")), 1), Err(STACK_OVERFLOW));
+            let empty_objects = |depth: usize| format!("{}{{}}{}", "{\"a\":".repeat(depth - 1), "}".repeat(depth - 1));
+            assert!(json_stringify(&parse(&empty_objects(STRINGIFY_DEPTH))).is_ok());
+            assert_eq!(json_stringify(&parse(&empty_objects(STRINGIFY_DEPTH + 1))), Err(STACK_OVERFLOW));
+            // A member of a value parsed deeper still is written in full.
+            let member = parse(&format!("{{\"cmd\":{}}}", arrays(STRINGIFY_DEPTH, "\"x\"")));
+            assert_eq!(json_stringify(member.get("cmd").unwrap()).unwrap(), arrays(STRINGIFY_DEPTH, "\"x\""));
+            let member = parse(&format!("{{\"cmd\":{}}}", arrays(STRINGIFY_DEPTH + 1, "\"x\"")));
+            assert_eq!(json_stringify(member.get("cmd").unwrap()), Err(STACK_OVERFLOW));
+            // String() of arrays: as deep as the handler's stack lets it;
+            // an object stops it.
+            for depth in [JOIN_DEPTH_CREATE, JOIN_DEPTH_MESSAGE] {
+                assert_eq!(parse(&arrays(depth, "7")).to_number(depth), Ok(7.0));
+                assert_eq!(parse(&arrays(depth + 1, "7")).to_number(depth), Err(STACK_OVERFLOW));
+                assert_eq!(parse(&arrays(depth + 1, "{}")).to_js_string(depth), Err(STACK_OVERFLOW));
+            }
+            let objects = format!("{}1{}", "{\"a\":".repeat(60_000), "}".repeat(60_000));
+            let behind_an_object = parse(&format!("[{objects}]"));
+            assert_eq!(behind_an_object.to_js_string(JOIN_DEPTH_CREATE).unwrap().lossy(), "[object Object]");
+            let deepest = parse(&arrays(2_000_000, ""));
+            assert!(deepest.truthy());
+            assert_eq!(deepest.to_number(JOIN_DEPTH_MESSAGE), Err(STACK_OVERFLOW));
+            assert_eq!(json_stringify(&deepest), Err(STACK_OVERFLOW));
+        });
     }
 
     #[test]

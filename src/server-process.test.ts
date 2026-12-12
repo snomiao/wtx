@@ -271,6 +271,98 @@ describe("POST /sessions/:key", () => {
   });
 });
 
+describe("requests bun's own URL parsing cannot take", () => {
+  // Each used to be bun's error page (with the stack, outside production).
+  test("a key that is not valid percent-encoding answers 400", async () => {
+    const wtx = await startWtx();
+    for (const [method, path] of [["DELETE", "/sessions/%ZZ"], ["POST", "/sessions/%E0%A4%A"], ["GET", "/sessions/%E0%A4%A/git"]]) {
+      const res = await fetch(`http://127.0.0.1:${wtx.port}${path}`, { method });
+      expect(res.status).toBe(400);
+      expect(await res.text()).toBe(`invalid session key: ${path.split("/")[2]}`);
+    }
+    expect(await (await wtx.get("/sessions")).json()).toEqual([]);
+  });
+
+  test("a Host header that is no host answers 400", async () => {
+    const wtx = await startWtx();
+    const answer = await new Promise<string>((resolve, reject) => {
+      let text = "";
+      Bun.connect({
+        hostname: "127.0.0.1",
+        port: wtx.port,
+        socket: {
+          open: (socket) => void socket.write("GET /sessions HTTP/1.1\r\nHost: a b\r\nConnection: close\r\n\r\n"),
+          data: (_socket, data) => void (text += new TextDecoder().decode(data)),
+          close: () => resolve(text),
+          error: (_socket, error) => reject(error),
+        },
+      });
+    });
+    expect(answer).toStartWith("HTTP/1.1 400 Bad Request\r\n");
+    expect(answer).toEndWith("\r\n\r\ninvalid request URL");
+  });
+
+  test("a cmd or a cwd that is not strings answers 400", async () => {
+    const wtx = await startWtx();
+    const post = (body: unknown) =>
+      fetch(`http://127.0.0.1:${wtx.port}/sessions/k`, { method: "POST", body: JSON.stringify(body) });
+    for (const [body, text] of [
+      [{ cmd: ["/bin/sh", 1] }, 'invalid cmd: ["/bin/sh",1]'],
+      [{ cmd: [[]] }, "invalid cmd: [[]]"],
+      [{ cmd: [null] }, "invalid cmd: [null]"],
+      [{ cmd: [""] }, 'invalid cmd: [""]'],
+      [{ cmd: ["/bin/sh", "a\0b"] }, 'invalid cmd: ["/bin/sh","a\\u0000b"]'],
+      [{ cwd: 1 }, "invalid cwd: 1"],
+      [{ cwd: ["/tmp"] }, 'invalid cwd: ["/tmp"]'],
+      [{ cwd: false }, "invalid cwd: false"],
+    ] as const) {
+      const res = await post(body);
+      expect(res.status).toBe(400);
+      expect(await res.text()).toBe(text);
+    }
+    expect(await (await wtx.get("/sessions")).json()).toEqual([]);
+  });
+
+  test("a fractional size is dropped, and the screen of such a session is answered", async () => {
+    const wtx = await startWtx();
+    const res = await fetch(`http://127.0.0.1:${wtx.port}/sessions/k`, {
+      method: "POST",
+      body: JSON.stringify({ cmd: ["/bin/sh", "-c", "printf 'abc'; sleep 5"], cols: 10.7, rows: 3.5 }),
+    });
+    expect(res.status).toBe(201);
+    expect(((await res.json()) as { rows: number }).rows).toBe(3);
+    const tail = await fetch(`http://127.0.0.1:${wtx.port}/sessions/k/buffer?tail=2`, { signal: AbortSignal.timeout(5000) });
+    expect(tail.status).toBe(200);
+  });
+
+  test.skipIf(!posix)("a screen xterm throws on is answered stripped, the server lives on, and xterm logs nothing", async () => {
+    const wtx = await startWtx();
+    // ED 1 with the cursor at the bottom right of a fresh screen (xterm reads
+    // a line that is not there), and a DEL (which xterm logs as an error).
+    const cmd = ["/bin/sh", "-c", "printf 'abc\\033[24;80H\\033[1Jxyz\\177.'; sleep 5"];
+    expect((await wtx.post("/sessions/k", JSON.stringify({ cmd }))).status).toBe(201);
+    await bufferUntil(wtx, "k", (text) => text.endsWith("."));
+    const res = await wtx.get("/sessions/k/buffer?strip=1");
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe("abcxyz.");
+    expect((await wtx.get("/sessions/k/buffer?tail=1")).status).toBe(200);
+    expect((await wtx.get("/sessions")).status).toBe(200);
+    wtx.proc.kill();
+    expect(await new Response(wtx.proc.stderr).text()).toBe("");
+  });
+
+  test("a body JavaScript cannot make a number of answers 500, not the error page", async () => {
+    const wtx = await startWtx();
+    const res = await fetch(`http://127.0.0.1:${wtx.port}/sessions/k`, {
+      method: "POST",
+      body: JSON.stringify({ cmd: ["/bin/sh"], cols: { toString: 1 } }),
+    });
+    expect(res.status).toBe(500);
+    expect(await res.text()).toBe("internal error: No default value");
+    expect(await (await wtx.get("/sessions")).json()).toEqual([]);
+  });
+});
+
 describe("a session's first output", () => {
   // A program that writes and ends at once, many times over: bun-pty 0.4
   // lost what came before wtx listened (about 4 in 700 sessions), and 0.6

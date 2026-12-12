@@ -11,7 +11,10 @@
 #
 #   1. rs/parity.json is what rs/parity.gen.mjs writes, and rs/src/testdata
 #      what rs/parity/record.ts records from this bun (the TypeScript's own
-#      functions, which the Rust modules are tested against);
+#      functions, which the Rust modules are tested against) and, on Linux
+#      and macOS, what rs/parity/wire.ts records from Bun.serve over TCP
+#      (rs/src/wire) and rs/parity/render.ts from renderTerminalBuffer
+#      (rs/src/render);
 #   2. the cases of rs/parity.json, split into lanes (rs/parity/lanes.mjs)
 #      that run side by side, each lane twice: wtx.mjs against the binary,
 #      both behind rs/parity/drive.mjs, which starts the server on
@@ -19,10 +22,11 @@
 #      it and prints all it saw (the binary hands back to the package here,
 #      WTX_PACKAGE_ROOT); then the binary alone against the runner's
 #      stand-in package, which fails unless exactly the cases marked
-#      "handback" for this system reach the JavaScript: today all of them,
-#      on every system. PARITY_LANES lanes (3 by default: each case keeps a
-#      server, its sessions and bun busy, and Windows could not start new
-#      processes with 8);
+#      "handback" for this system reach the JavaScript: on Linux and macOS,
+#      where the binary is the server, those its start-up hands back (each
+#      says why), and on Windows all of them. PARITY_LANES lanes (3 by
+#      default: each case keeps a server, its sessions and bun busy, and
+#      Windows could not start new processes with 8);
 #   3. cargo test in rs/: the modules against what the TypeScript answered
 #      (step 1), and the hand-back helper. It builds the crate again from
 #      the same sources and Cargo.lock; it does not run the binary named
@@ -56,7 +60,13 @@
 #      npm is the one on PATH, or PARITY_NPM_CLI (an npm-cli.js the
 #      driver's runtime runs) where there is none; pnpm is PARITY_PNPM_CLI
 #      (a pnpm.cjs or pnpm.mjs that bun runs), or the one on PATH on Linux
-#      and macOS.
+#      and macOS;
+#   5. on Linux and macOS, rs/parity/limits.mjs: what the binary named
+#      above holds while clients misbehave (sessions deleted and replaced,
+#      a client that reads nothing, idle connections, a body without a
+#      length over 128 MiB, objects of 100000 members, too few
+#      descriptors, HTTP and WebSocket clients that stop reading what is
+#      sent to them), within Bun.serve's bounds.
 #
 # There is no run on a terminal (--tty): wtx writes only to its own stdout
 # and stderr, which rs/parity/drive.mjs reads through pipes, and what a
@@ -102,6 +112,13 @@ lanes=${PARITY_LANES:-3}
 
 node rs/parity.gen.mjs --check || exit 1
 bun rs/parity/record.ts --check || exit 1
+# Bun.serve over TCP, on the systems where the binary is the server.
+case $platform in
+  linux* | darwin*)
+    bun rs/parity/wire.ts --check --diff || exit 1
+    bun rs/parity/render.ts --check --diff || exit 1
+    ;;
+esac
 
 # In $TMPDIR, which macOS's mktemp passes over without a template.
 logs=$(mktemp -d "${TMPDIR:-/tmp}/wtx-proof.XXXXXX") || exit 1
@@ -188,6 +205,15 @@ runs="$runs unit"
 # shellcheck disable=SC2086 # $js is a command and its options
 start launcher run_in_dir $js rs/parity/launcher.mjs "$logs_for_node/dist" "$(spelt "$templates")"
 runs="$runs launcher"
+# What the binary holds while clients misbehave (step 5), where it is the
+# server; with descriptors for 2000 connections and the client's own.
+case $platform in
+  linux* | darwin*)
+    # shellcheck disable=SC2086 # $js is a command and its options
+    start limits run_in_dir sh -c 'ulimit -n 8192 2> /dev/null || ulimit -n 4096 2> /dev/null; exec "$@"' sh $js rs/parity/limits.mjs "$binary"
+    runs="$runs limits"
+    ;;
+esac
 wait
 
 echo "proof on $platform with bun $(bun --version), $lanes lane(s):$runs"
@@ -211,7 +237,7 @@ for name in $runs; do
       back=$((back + count))
       ;;
     unit) grep '^test result' "$logs/$name.log" | sed "s/^/$name: /" ;;
-    launcher) sed "s/^/$name: /" "$logs/$name.log" ;;
+    launcher | limits) sed "s/^/$name: /" "$logs/$name.log" ;;
   esac
 done
 if [ "$failed" = 0 ]; then

@@ -19,15 +19,22 @@ fn native() -> bool {
 fn main() {
     // wtx is one long-running server and reads no arguments: every command
     // line starts it. Once it listens, a request can no longer be handed
-    // back, so the binary can only take an invocation whose every request it
-    // would answer exactly as src/server.ts and Bun.serve do. It cannot yet
-    // (the screen rendering of @xterm/headless, bun's error pages, a PTY;
-    // see rs/src/lib.rs), so the whole invocation goes to wtx.mjs. The parts
-    // that are ported live in the library, tested against the TypeScript.
+    // back, so the binary only takes an invocation whose every request it
+    // answers exactly as src/server.ts and Bun.serve do: on Linux and macOS,
+    // x64 and arm64, where rs/parity.json proves it, and only for a start-up
+    // it can follow
+    // (rs/src/serve/mod.rs, `plan`). Everything else goes to wtx.mjs.
     //
     // Arguments that are not valid UTF-8 are for the JavaScript to deal with.
     let args: Option<Vec<String>> = std::env::args_os().skip(1).map(|arg| arg.into_string().ok()).collect();
     if let Some(args) = args.filter(|_| native()) {
+        // The server itself (rs/src/serve), where it answers every request
+        // as wtx.mjs does: `plan` hands back before anything is printed or
+        // listens wherever it would not.
+        #[cfg(all(feature = "serve", unix))]
+        if let Some(plan) = js_fallback::attempt(|| wtx::serve::plan(&args).ok_or(js_fallback::HandBack)) {
+            wtx::serve::run(plan);
+        }
         // Ported commands go here, one arm each, once their parity cases pass.
         // Everything the binary answers itself belongs in this match,
         // `--version` included, so that `WTX_NO_NATIVE=1` switches it off.

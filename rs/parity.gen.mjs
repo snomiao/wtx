@@ -18,17 +18,20 @@
 // (`<BUN> -e …`), or, where wtx starts $SHELL itself, rs/parity/fake-shell.sh
 // copied to <ROOT>/fake-shell.
 //
-// Who answers. The binary hands every invocation back to wtx.mjs, on every
-// system: the server is one process, and it cannot hand a request back once
-// it is listening. A Rust server would have to answer every request as
-// Bun.serve and wtx do, and it cannot yet: the text of a session's screen
-// (?strip=1, tail, offset, /summary) is rendered by @xterm/headless, and
-// some requests are answered in bun's own words (a development error page
-// with the stack, for a key that is not valid percent-encoding). So every case is marked "handback", and the --handback check
-// proves that the binary sends each of them to the JavaScript; the plain run
-// proves that it does so without changing what users see. What is ported is
-// tested beside it, as Rust modules against outputs recorded from the
-// TypeScript (rs/src/testdata, rs/parity/record.ts).
+// Who answers. The server is one process, and it cannot hand a request back
+// once it is listening: so the binary is the server only where it answers
+// every request as wtx.mjs and Bun.serve do (rs/src/serve, on Linux and macOS,
+// x64 and arm64: NATIVE below), and there only for an invocation whose start-up
+// it can follow exactly. Everything else it hands to wtx.mjs before it prints
+// or listens:
+// --help and --version, bun's own variables, .env files and bunfig.toml,
+// FORCE_COLOR and NO_COLOR, a port or host Bun.serve refuses or reads in its
+// own way, a port it cannot bind; each such case says why (whyBack). On
+// Windows every case is handed back. The --handback check proves
+// that each case goes where it says; the plain run proves that what users see
+// is the same either way. The parts are also tested as Rust modules against
+// outputs recorded from the TypeScript and from bun (rs/src/testdata:
+// rs/parity/record.ts, render.ts, wire.ts).
 //
 // That includes the runs that rustify's npm launcher starts under bun (the
 // first after an install, and every run where it cannot link): the "v-install"
@@ -52,8 +55,45 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const OUT = path.join(HERE, "parity.json");
 const flags = new Set(process.argv.slice(2));
 
-const BACK = "the binary hands every invocation back to wtx.mjs: the server is one process, and no part of it is ported (rs/src/main.rs)";
+// The systems where the binary is the server (rs/src/serve; on x64 and
+// arm64, the architectures a parity job runs on; on others it hands back as
+// on Windows): there a case is answered by it unless
+// plan() in rs/src/serve/mod.rs hands it back, for the reason whyBack finds
+// in the case (or `o.back`, where the case's setup decides); everywhere else
+// every case is handed back.
+const NATIVE = new Set(["linux", "darwin"]);
+const BACK = "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)";
 const cases = [];
+
+/** Whether text is JSON as bun reads package.json and tsconfig.json (plan() reads them strictly). */
+function isJson(text) {
+  try {
+    JSON.parse(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Why plan() hands a case back to wtx.mjs where the binary is the server, or null. */
+function whyBack(testCase) {
+  const env = testCase.env;
+  const set = (name) => typeof env[name] === "string";
+  const files = testCase.files || {};
+  if (set("WTX_NO_NATIVE")) return "WTX_NO_NATIVE is set: the binary hands every invocation to wtx.mjs";
+  if (testCase.args.some((a) => ["--help", "-h", "--version", "-v"].includes(a))) return "src/cli-info.ts answers --help and --version";
+  if (Object.keys(env).some((n) => /^(BUN_|NODE_|JSC_|MIMALLOC_|ICU_|UV_)/.test(n) && n !== "BUN_INSTALL" && set(n))) return "bun reads variables of its own (BUN_OPTIONS, NODE_ENV): wtx.mjs runs under them";
+  if (set("FORCE_COLOR") || (testCase.tty && set("NO_COLOR"))) return "bun colours console.error by rules of its own for FORCE_COLOR and NO_COLOR";
+  if (Object.keys(files).some((f) => /^\.env(\.(local|development|production|test)(\.local)?)?$/.test(f) || f === "bunfig.toml")) return "bun loads .env files and bunfig.toml before wtx.mjs runs";
+  if (Object.entries(files).some(([f, text]) => ["package.json", "tsconfig.json", "jsconfig.json"].includes(f) && !isJson(text))) return "bun fails on a package.json or tsconfig.json that is not JSON, in its own words";
+  if (set("TERMINAL_WS_PORT")) {
+    const port = parseInt(env.TERMINAL_WS_PORT.replace("{PORT}", "3004"));
+    if (!(port >= 0 && port <= 65535)) return "Bun.serve refuses the port in its own words (a RangeError with the source line)";
+  }
+  if (set("TERMINAL_WS_HOST") && !/^(0|[1-9][0-9]{0,2})(\.(0|[1-9][0-9]{0,2})){3}$/.test(env.TERMINAL_WS_HOST)) return "a host that is not an IPv4 address in its usual form is resolved by bun";
+  if (set("TERMINAL_WS_HOST") && env.TERMINAL_WS_HOST.split(".").some((n) => Number(n) > 255)) return "a host that is not an IPv4 address in its usual form is resolved by bun";
+  return null;
+}
 
 /**
  * One case: `steps` for rs/parity/drive.mjs. `o.env`, `o.files`, `o.setup`,
@@ -70,7 +110,14 @@ function add(name, steps, o = {}) {
   if (o.after) testCase.after = o.after;
   if (o.timeout) testCase.timeout = o.timeout;
   if (o.skip) testCase.skip = o.skip;
-  testCase.handback = BACK;
+  if (o.tty !== undefined) testCase.tty = o.tty;
+  const handback = {};
+  const why = o.back || whyBack(testCase);
+  for (const system of ["linux", "darwin", "win32"]) {
+    if (!NATIVE.has(system)) handback[system] = BACK;
+    else if (why) handback[system] = why;
+  }
+  if (Object.keys(handback).length) testCase.handback = Object.keys(handback).length === 3 && new Set(Object.values(handback)).size === 1 ? BACK : handback;
   cases.push(testCase);
 }
 
@@ -97,6 +144,8 @@ const SHELL_LINE = "\r\n";
 const QUIET = "void 0";
 
 const LIST = { http: "GET /sessions" };
+/** A WebSocket opened and read up to its replay-end. */
+const attach = (query = "?cwd=<CWD>", name = "a") => [{ ws: query, name }, { recv: name, until: { type: "replay-end" } }];
 
 // ═══════════════════════════ start-up ═══════════════════════════
 
@@ -112,8 +161,9 @@ add("start: TERMINAL_WS_PORT not a number", [], { env: { TERMINAL_WS_PORT: "port
 add("start: TERMINAL_WS_PORT with letters after the number (parseInt)", [LIST], { env: { TERMINAL_WS_PORT: "{PORT}abc" } });
 add("start: TERMINAL_WS_PORT with white space and a sign before it", [LIST], { env: { TERMINAL_WS_PORT: " \t+{PORT}" } });
 add("start: TERMINAL_WS_PORT with a fraction", [LIST], { env: { TERMINAL_WS_PORT: "{PORT}.9" } });
-add("start: the port is in use", [{ busy: true }]);
-add("start: TERMINAL_WS_HOST an address this machine does not have", [], { env: { TERMINAL_WS_HOST: "192.0.2.1" } });
+const CANNOT_LISTEN = "Bun.serve fails to listen in its own words (EADDRINUSE, EADDRNOTAVAIL): the binary hands back when it cannot bind";
+add("start: the port is in use", [{ busy: true }], { back: CANNOT_LISTEN });
+add("start: TERMINAL_WS_HOST an address this machine does not have", [], { env: { TERMINAL_WS_HOST: "192.0.2.1" }, back: CANNOT_LISTEN });
 // These two listen on every interface: a key of the run's own keeps out
 // whoever else could reach the port meanwhile (loopback needs none).
 const OPEN = { TERMINAL_ACCESS_KEY: "{SECRET}" };
@@ -130,6 +180,7 @@ add("start: the temp directory is a file (mkdir fails before it listens)", [], {
   env: { TMPDIR: "<ROOT>/not-a-directory" },
   setup: ['echo x > "<ROOT>/not-a-directory"'],
   skip: { win32: "bun on Windows takes its temp directory from TEMP, which the runner sets for every case; a TEMP it cannot use makes it hang" },
+  back: "bun's error for a temp directory it cannot write the zsh files to: the binary hands back when it cannot",
 });
 
 // ═══════════════════════════ HTTP routes ═══════════════════════════
@@ -157,10 +208,162 @@ add("http: unknown session keys", [
   { http: "POST /sessions/nope/input", body: "x" },
   { http: "DELETE /sessions/nope" },
 ]);
-add("http: a key that is not valid percent-encoding (bun's error page)", [{ http: "DELETE /sessions/%ZZ" }, { http: "GET /sessions/%E0%A4%A/git" }, LIST]);
+add("http: a key that is not valid percent-encoding answers 400", [{ http: "DELETE /sessions/%ZZ" }, { http: "GET /sessions/%E0%A4%A/git" }, { http: "POST /sessions/%E0%A4%A", body: { cmd: ["x"] } }, { http: "PUT /sessions/%" }, LIST]);
 add("http: /summary without a cwd, and for a directory without a session", [{ http: "GET /summary" }, { http: "GET /summary?cwd=" }, { http: "GET /summary?cwd=<CWD>" }]);
 add("http: /status without WTX_REPO_BASE", [{ http: "GET /status/owner/repo" }]);
-add("http: bun's error page in production (NODE_ENV)", [{ http: "DELETE /sessions/%ZZ" }, LIST], { env: { NODE_ENV: "production" } });
+add("http: an invalid key in production (NODE_ENV)", [{ http: "DELETE /sessions/%ZZ" }, LIST], { env: { NODE_ENV: "production" } });
+
+// ── what Bun.serve answers itself, and what bun's URL parser makes of a request ──
+// Raw bytes on a connection of their own ("raw": rs/parity/drive.mjs prints
+// all that came back, Date's value as <date>).
+const raw = (text, o = {}) => ({ raw: text, ...o });
+const H = "Host: 127.0.0.1\r\nConnection: close\r\n\r\n";
+add("wire: requests that never reach wtx (uWS's own answers)", [
+  raw("GET /sessions HTTP/1.1\r\n\r\n"),
+  raw("GET /sessions HTTP/2.0\r\n" + H),
+  raw("GET /sessions/a b/buffer HTTP/1.1\r\n" + H),
+  raw("GET /sessions HTTP/1.1\nHost: x\n\n"),
+  raw("get /sessions HTTP/1.1\r\n" + H),
+  raw("FOO /sessions HTTP/1.1\r\n" + H),
+  raw("GET sessions HTTP/1.1\r\n" + H),
+  raw("GET * HTTP/1.1\r\n" + H),
+  raw("OPTIONS * HTTP/1.1\r\n" + H),
+  raw("GET \\sessions HTTP/1.1\r\n" + H),
+  raw("POST /sessions/k/input HTTP/1.1\r\nContent-Length: abc\r\n" + H),
+  raw("POST /sessions/k/input HTTP/1.1\r\nContent-Length: 3\r\nContent-Length: 4\r\n" + H + "abcd"),
+  raw("GET /sessions HTTP/1.1\r\nX-Big: " + "b".repeat(20000) + "\r\n" + H),
+  raw("GET /sessions HTTP/1.1\r\nBad Name: x\r\n" + H),
+  raw("GET /sessions HTTP/1.1\r\n folded: x\r\n" + H),
+  raw("GET /sessions HTTP/1.1\r\nHost: 127.0.0.1\r\nTransfer-Encoding: gzip\r\nConnection: close\r\n\r\n"),
+  raw("GET /sessions HTTP/1.1\r\nHost: 127.0.0.1\r\n", { end: true }),
+  LIST,
+]);
+add("wire: the request line and the Host header, as bun's URL parser takes them", [
+  raw("GET /sessions HTTP/1.0\r\n\r\n"),
+  raw("GET /sessions HTTP/1.0\r\nHost: x\r\n\r\n"),
+  raw("GET /sessions HTTP/1.1\r\nHost: a b\r\nConnection: close\r\n\r\n"),
+  raw("GET /sessions HTTP/1.1\r\nHost: \r\nConnection: close\r\n\r\n"),
+  raw("GET /sessions HTTP/1.1\r\nHost: a/b\r\nConnection: close\r\n\r\n"),
+  raw("GET /sessions HTTP/1.1\r\nHost: X.TEST:80\r\nConnection: close\r\n\r\n"),
+  raw("GET /sessions HTTP/1.1\r\nHost: [::1]:5\r\nConnection: close\r\n\r\n"),
+  { rawHex: Buffer.from("GET /sessions HTTP/1.1\r\nHost: \u00e9.test\r\nConnection: close\r\n\r\n", "latin1").toString("hex") },
+  raw("GET /sessions HTTP/1.1\r\nHost: a\r\nHost: b\r\nConnection: close\r\n\r\n"),
+  raw("GET /sessions#frag HTTP/1.1\r\n" + H),
+  raw("GET /%73essions HTTP/1.1\r\n" + H),
+  raw("GET /sessions\\ HTTP/1.1\r\n" + H),
+  raw("GET //x/sessions HTTP/1.1\r\n" + H),
+  raw("GET http://elsewhere.test:99/sessions?x=1 HTTP/1.1\r\n" + H),
+  raw("GET https://elsewhere.test/sessions HTTP/1.1\r\n" + H),
+  raw("CONNECT a:1 HTTP/1.1\r\n" + H),
+  raw("PATCH /sessions HTTP/1.1\r\n" + H),
+  raw("PROPFIND /sessions HTTP/1.1\r\n" + H),
+  { rawHex: Buffer.from("GET /s\u00e9ssions HTTP/1.1\r\n" + H, "latin1").toString("hex") },
+]);
+add("wire: keep-alive, pipelining, HTTP/1.0 and bodies", [
+  raw("GET /sessions HTTP/1.1\r\nHost: x\r\n\r\n"),
+  raw("GET /sessions HTTP/1.1\r\nHost: x\r\n\r\nGET /nothing HTTP/1.1\r\nHost: x\r\n\r\nDELETE /sessions/k HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n"),
+  raw("GET /sessions HTTP/1.1\r\nHost: x\r\nConnection: keep-alive\r\n\r\n"),
+  raw("GET /sessions HTTP/1.0\r\nHost: x\r\nConnection: keep-alive\r\n\r\n"),
+  raw("HEAD /sessions HTTP/1.0\r\nHost: x\r\n\r\n"),
+  raw("GET /sessions HTTP/1.1\r\nHost: x\r\nContent-Length: 5\r\n\r\nhelloGET /sessions HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n"),
+  raw("POST /sessions/k/input HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n3\r\nabc\r\n0\r\n\r\n"),
+  raw("POST /sessions/k/input HTTP/1.1\r\nHost: x\r\nContent-Length: 3\r\nExpect: 100-continue\r\nConnection: close\r\n\r\n"),
+  raw("POST /sessions/k/input HTTP/1.1\r\nHost: x\r\nContent-Length: 10\r\nConnection: close\r\n\r\nshort", { end: true }),
+]);
+add("wire: the head of every kind of answer, for GET, HEAD and other methods", [
+  create("k", say("x")),
+  wait("k", "x"),
+  ...["GET", "HEAD", "OPTIONS", "DELETE"].flatMap((m) => [
+    { http: `${m} /sessions` },
+    { http: `${m} /sessions/k/buffer` },
+    { http: `${m} /sessions/k/buffer?strip=1` },
+    { http: `${m} /sessions/nope/buffer` },
+    { http: `${m} /summary?cwd=<CWD>` },
+    { http: `${m} /summary?cwd=/nowhere` },
+    { http: `${m} /nothing` },
+  ]),
+  { http: "GET /sessions/empty/buffer" },
+  create("empty", QUIET),
+  { http: "GET /sessions/empty/buffer" },
+  { http: "HEAD /sessions/empty/buffer" },
+]);
+// WebSocket handshakes and frames that are about the protocol, not wtx.
+const wsRaw = (head) => raw(`GET /?session=nope HTTP/1.1\r\nHost: x\r\n${head}\r\n`);
+const KEY = "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n";
+add("wire: WebSocket handshakes server.upgrade takes or not", [
+  wsRaw("Upgrade: websocket\r\nConnection: Upgrade\r\n" + KEY + "Sec-WebSocket-Version: 13\r\n"),
+  wsRaw("Upgrade: WebSocket\r\nConnection: keep-alive, Upgrade\r\n" + KEY + "Sec-WebSocket-Version: 13\r\n"),
+  wsRaw("Upgrade: websocket\r\nConnection: Upgrade\r\n" + KEY + "Sec-WebSocket-Version: 8\r\n"),
+  wsRaw("Upgrade: websocket\r\nConnection: Upgrade\r\n" + KEY),
+  wsRaw("Upgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: short\r\nSec-WebSocket-Version: 13\r\n"),
+  wsRaw("Upgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\n"),
+  wsRaw("Upgrade: websocket\r\n" + KEY + "Sec-WebSocket-Version: 13\r\n"),
+  wsRaw("Upgrade: websocket\r\nConnection: Upgrade\r\n" + KEY + "Sec-WebSocket-Version: 13\r\nSec-WebSocket-Extensions: permessage-deflate; client_max_window_bits\r\nSec-WebSocket-Protocol: a, b\r\n"),
+  raw("POST /?session=nope HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n" + KEY + "Sec-WebSocket-Version: 13\r\n\r\n"),
+  raw("GET /?session=nope HTTP/1.0\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n" + KEY + "Sec-WebSocket-Version: 13\r\n\r\n"),
+]);
+add("wire: WebSocket frames from the client: ping, fragments, close with a reason", [
+  create("k", ECHO),
+  wait("k", "ready\r\n"),
+  ...attach("?session=k"),
+  { recv: "a", until: { quiet: 200 } },
+  { send: "a", frame: { opcode: 9, payload: "hi" } },
+  { send: "a", frame: { opcode: 1, payload: "ab", fin: false } },
+  { send: "a", frame: { opcode: 9, payload: "mid" } },
+  { send: "a", frame: { opcode: 0, payload: "c\r" } },
+  { recv: "a", until: { text: "0a\r\n" } },
+  { send: "a", frame: { opcode: 10, payload: "unasked" } },
+  { send: "a", frame: { opcode: 8, payload: "close", code: 4000 } },
+  { recv: "a", until: "close" },
+  { until: "log", contains: "disconnected" },
+  LIST,
+]);
+add("wire: WebSocket frames the server refuses", [
+  create("k", QUIET),
+  ...attach("?session=k", "a"),
+  { recv: "a", until: { quiet: 200 } },
+  { send: "a", hex: "ff", rawFrame: true },
+  { send: "a", frame: { opcode: 1, payload: "x", rsv: 4 } },
+  { recv: "a", until: "close" },
+  ...attach("?session=k", "b"),
+  { recv: "b", until: { quiet: 200 } },
+  { send: "b", frame: { opcode: 1, hex: "c328" } },
+  { recv: "b", until: "close" },
+  ...attach("?session=k", "c"),
+  { recv: "c", until: { quiet: 200 } },
+  { send: "c", frame: { opcode: 3, payload: "x" } },
+  { recv: "c", until: "close" },
+  ...attach("?session=k", "d"),
+  { recv: "d", until: { quiet: 200 } },
+  { send: "d", frame: { opcode: 1, payload: "x", unmasked: true } },
+  { recv: "d", until: "close" },
+  ...attach("?session=k", "e"),
+  { recv: "e", until: { quiet: 200 } },
+  { send: "e", frame: { opcode: 8, payload: "", code: 999 } },
+  { recv: "e", until: "close" },
+  { until: "log", contains: "(0 remaining)" },
+  LIST,
+]);
+add("wire: a close reason longer than a close frame holds is cut", [
+  { ws: `?cwd=relative-${"x".repeat(150)}` },
+  { recv: "a", until: "close" },
+  { ws: `?cwd=relative-${"é".repeat(70)}`, name: "b" },
+  { recv: "b", until: "close" },
+]);
+// bun's development mode answers /bun:info itself with its version and the
+// system it runs on, in its own names (on arm64 the architecture is "arm",
+// on macOS the system's product version, not the kernel's).
+add("wire: /bun:info names bun's version and the system", [raw("GET /bun:info HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"), raw("GET /bun:info HTTP/1.1\r\n" + H)]);
+// uWS compares a method's bytes as plain C chars: where char is signed (x64,
+// macOS's arm64, Windows) a byte at or above 0x80 ends the method, and bun
+// answers 505; where it is unsigned (Linux's arm64), 400.
+const latin1Hex = (text) => Buffer.from(text, "latin1").toString("hex");
+add("wire: a method with a byte at or above 0x80 (505 or 400, as C's char is signed or not)", [
+  { rawHex: latin1Hex("G\u00c3\u00a9T /sessions HTTP/1.1\r\n" + H) },
+  { rawHex: latin1Hex("GET\u0080 /sessions HTTP/1.1\r\n" + H) },
+  { rawHex: latin1Hex("\u00ffGET /sessions HTTP/1.1\r\n" + H) },
+  LIST,
+]);
 
 // ═══════════════════════════ POST /sessions/:key ═══════════════════════════
 
@@ -224,6 +427,101 @@ add("create: cwd refused (relative, /../, empty, 0)", [
   LIST,
 ]);
 
+// What JavaScript itself says, where the TypeScript passes its words on.
+add("create: a cmd with items that are not strings answers 400", [
+  { http: "POST /sessions/a", body: { cmd: [1, "x"] } },
+  { http: "POST /sessions/b", body: { cmd: [null] } },
+  { http: "POST /sessions/c", body: { cmd: [{ n: 1 }, ["y"], null, true] } },
+  { http: "POST /sessions/d", body: { cmd: ["/bin/sh", 2] } },
+  { http: "POST /sessions/e", body: { cmd: [["/bin/sh", "-c"], "exit"] } },
+  { http: "POST /sessions/f", body: { cmd: [[]] } },
+  { http: "POST /sessions/g", body: { cmd: [{ length: 0 }] } },
+  { http: "POST /sessions/h", body: '{"cmd":[{"toString":1}],"cols":"x"}' },
+  { http: "POST /sessions/i", body: { cmd: "/bin/sh" } },
+  LIST,
+]);
+add("create: values JavaScript cannot make a number of answer 500", [
+  { http: "POST /sessions/a", body: '{"cols":{"toString":1}}' },
+  { http: "POST /sessions/b", body: '{"cols":"x","rows":[{"toString":1}]}' },
+  { http: "POST /sessions/c", body: '{"cols":{"valueOf":1},"rows":5}' },
+  { http: "POST /sessions/d", body: '{"cols":[[[7]]],"rows":[null]}' },
+  LIST,
+]);
+// JSON nested deep. JSON.parse reads any depth; JSON.stringify writes
+// arrays and objects 40000 deep, one more is a RangeError, which the
+// server's error handler answers (500). String() of arrays (Number() of
+// cols) goes about 4250 deep, as far as the stack lets JavaScriptCore go
+// (rs/src/js.rs: JOIN_DEPTH_CREATE): 3000 and 100000 are well either side.
+const nested = (depth, inner = "") => `{[*${depth}}${inner}{]*${depth}}`;
+/** The length of a text with nested() in it, as the driver sends it. */
+const sentLength = (text) => text.replace(/\{[[\]]\*([0-9]+)\}/g, (_, count) => "x".repeat(Number(count))).length;
+const QUIET_CMD = JSON.stringify(bunScript(QUIET));
+add("create: JSON nested deeper than JavaScript writes it", [
+  { http: "POST /sessions/a", body: `{"x":${nested(3000)},"cmd":${QUIET_CMD}}` },
+  { http: "POST /sessions/b", body: `{"x":${nested(100000)},"cmd":${QUIET_CMD}}` },
+  { http: "POST /sessions/c", body: `{"cols":${nested(3000, "7")},"cmd":${QUIET_CMD}}` },
+  { http: "POST /sessions/d", body: `{"cols":${nested(100000, "7")},"cmd":${QUIET_CMD}}` },
+  { http: "POST /sessions/e", body: `{"cmd":${nested(40000, '"x"')}}` },
+  { http: "POST /sessions/f", body: `{"cmd":${nested(40001, '"x"')}}` },
+  { http: "POST /sessions/g", body: `{"cmd":${QUIET_CMD},"cwd":{"a":${nested(39999)}}}` },
+  { http: "POST /sessions/h", body: `{"cmd":${QUIET_CMD},"cwd":{"a":${nested(40000)}}}` },
+  LIST,
+]);
+add("create: a cwd that is not a string answers 400, as one mkdir cannot make does", [
+  create("a", QUIET, { cwd: 5 }),
+  create("b", QUIET, { cwd: true }),
+  create("c", QUIET, { cwd: { p: "/x" } }),
+  create("d", QUIET, { cwd: ["/x"] }),
+  create("e", QUIET, { cwd: false }),
+  create("f", QUIET, { cwd: "<CWD>/afile/sub" }),
+  create("g", QUIET, { cwd: "<CWD>/afile/" }),
+  create("h", QUIET, { cwd: "<CWD>/nul\u0000here" }),
+  create("i", QUIET, { cwd: "<CWD>/" + "n".repeat(300) }),
+  create("j", QUIET, { cwd: { replace: 1 } }),
+  create("k", QUIET, { cwd: "" }),
+  create("l", QUIET, { cwd: null }),
+  LIST,
+], { setup: ["echo x > afile"], after: ["ls"] });
+add("create: sizes as Number() reads them", [
+  ...[["0x10", 5], [" 12 ", "\t7\n"], ["1e3", "4.5e1"], [[50], [8]], [true, true], ["", null], [-5, -1], [1e-7, 0.5], ["Infinity", 3], [1e400, 3], ["12abc", 3], [[], [[]]], [[1, 2], 3], [{}, 3]].map(([cols, rows], i) => create(`s${i}`, QUIET, { cols, rows })),
+  LIST,
+]);
+// A program the system cannot run though it is there (a directory, a script
+// whose interpreter is missing) makes bun-pty's forked child abort, and the
+// session's output is then bun's crash report, which differs from run to run:
+// no case runs one.
+add("create: strings with a lone surrogate, a NUL, or an empty program", [
+  { http: "POST /sessions/n", body: '{"cmd":["/bin/sh","-c","exit","c\\u0000d"]}' },
+  { http: "POST /sessions/e", body: '{"cmd":["","x"]}' },
+  { http: "POST /sessions/k", body: '{"cmd":["/bin/sh","-c","printf \'%s|\' \\"$@\\"; printf .; sleep 30","sh","a\\ud800b",""],"cwd":"<CWD>/d\\udc00"}' },
+  wait("k", "."),
+  { http: "GET /sessions/k/buffer" },
+  LIST,
+], { skip: { win32: "no /bin/sh" } });
+add("ws: pong for t of every JSON type", [
+  create("k", QUIET),
+  ...attach("?session=k"),
+  { recv: "a", until: { quiet: 200 } },
+  ...['{"b":1,"2":0,"1":5,"a":[]}', "1.50", "-0", "1e400", "12345678901234567890", "0.1", "1e21", "1e-7", '"\\ud800"', '"\\u2028x"', "[]", "{}", "false", '"é\\n"', '{"__proto__":1}', '{"a":1,"a":2}'].map((t) => ({ send: "a", text: `{"type":"ping","t":${t}}` })),
+  { recv: "a", until: { quiet: 300 } },
+]);
+add("ws: resize messages with sizes of every JSON type", [
+  create("k", "const s = () => process.stdout.write('size ' + process.stdout.columns + 'x' + process.stdout.rows + '\\n'); process.stdout.on('resize', s); s()"),
+  wait("k", "size 80x24\r\n"),
+  ...attach("?session=k"),
+  { recv: "a", until: { type: "size" } },
+  { send: "a", text: '{"type":"resize","cols":[50],"rows":"0x10"}' },
+  { recv: "a", until: { text: "size 50x16\r\n" } },
+  { send: "a", text: '{"type":"resize","cols":"1e2","rows":" 20 "}' },
+  { recv: "a", until: { text: "size 100x20\r\n" } },
+  { send: "a", text: '{"type":"resize","cols":{},"rows":5}' },
+  { send: "a", text: '{"type":"resize","cols":true,"rows":true}' },
+  { recv: "a", until: { text: "size 10x2\r\n" } },
+  { send: "a", text: '{"type":"resize","cols":"Infinity","rows":30}' },
+  { recv: "a", until: { quiet: 300 } },
+  LIST,
+], { skip: { win32: "a program under ConPTY sees no resize" } });
+
 // ═══════════════════════════ input, delete, buffer ═══════════════════════════
 
 add("input: a body is typed into the session, ?cr=1 adds a carriage return", [
@@ -266,6 +564,23 @@ add("buffer: the screen as text (?strip=1, tail, offset)", [
   { http: "GET /sessions/k/buffer?strip=1&tail=99" },
 ]);
 add("buffer: a line longer than the terminal wraps on the screen", [create("k", say("0123456789abcdefghij\\n"), { cols: 10, rows: 5 }), wait("k", "j\r\n"), { http: "GET /sessions/k/buffer?strip=1" }]);
+
+// The screen as @xterm/headless renders it, for output that moves the cursor.
+const screen = (name, text, o = {}) =>
+  add(`screen: ${name}`, [create("k", say(text + "§"), { cols: o.cols ?? 20, rows: o.rows ?? 5 }), wait("k", "§"), { http: "GET /sessions/k/buffer?strip=1" }, { http: "GET /sessions/k/buffer?tail=2" }, { http: "GET /sessions/k/buffer?tail=1&offset=1" }, { http: `GET /summary?cwd=<CWD>` }]);
+screen("cursor movement and erasing", "one\\ntwo\\x1b[2;2HXY\\x1b[K\\x1b[1;10Hfar\\x1b[3B\\x1b[5Dleft\\x1b[1G\\x1b[1@<\\x1b[2P\\n");
+screen("clearing the screen", "old\\nlines\\x1b[2J\\x1b[Hnew\\x1b[3;1Hthird\\n");
+screen("the alternate screen", "main\\n\\x1b[?1049halt screen\\x1b[2;3Hhere\\n");
+screen("leaving the alternate screen", "main\\n\\x1b[?1049halt\\x1b[?1049lback\\n");
+screen("a scroll region", "1\\n2\\n3\\n4\\x1b[2;4r\\x1b[4;1H\\nA\\nB\\x1b[r\\x1b[1;1H\\x1bM\\x1bMtop\\n");
+screen("DEC line drawing", "\\x1b(0lqqk\\nx  x\\nmqqj\\x1b(B ok\\n");
+screen("tabs, backspace and wrapping", "a\\tb\\tc\\x08\\x08X\\n" + "w".repeat(45) + "\\x1b[?7l" + "n".repeat(30) + "\\x1b[?7h\\n");
+screen("insert mode and deleting lines", "abc\\x1b[4h\\x1b[1GZ\\x1b[4l\\nl2\\nl3\\x1b[2;1H\\x1b[M\\x1b[L\\n");
+screen("a full reset and DECALN", "gone\\x1bc\\x1b#8\\x1b[3;3Hz\\n");
+screen("a progress bar redrawn with carriage returns", "[    ] 0%\\r[=   ] 25%\\r[==  ] 50%\\r[====] 100%\\ndone\\n");
+screen("more lines than the screen, read by tail and offset", Array.from({ length: 30 }, (_, i) => `line ${i}`).join("\\n") + "\\n");
+screen("wide characters at the edge", "abcdefghijklmnopqrs日本\\n😀😀😀😀😀😀😀😀😀😀x\\n", { cols: 20 });
+screen("a fractional size", "0123456789abcdefghijkl\\n", { cols: 10.7, rows: 3.5 });
 
 // ═══════════════════════════ git ═══════════════════════════
 
@@ -311,8 +626,10 @@ add("status: .env.local and the variable itself, which wins", [{ http: "GET /sta
 
 // ═══════════════════════════ access key ═══════════════════════════
 
-const OTHER = { from: "127.0.0.2" };
-const NO_SECOND_LOOPBACK = { darwin: "macOS has no loopback address but 127.0.0.1 (a client from anywhere else needs a network)" };
+// A client from another address than 127.0.0.1: 127.0.0.2, or on macOS
+// (whose loopback has no other) the machine's own address on another
+// interface (rs/parity/drive.mjs: source()).
+const OTHER = { from: "<OTHER>" };
 add("access: with a key, a client from another address needs it", [
   { http: "GET /sessions", ...OTHER },
   { http: "GET /sessions", ...OTHER, headers: { Authorization: "Bearer sekrit" } },
@@ -323,15 +640,14 @@ add("access: with a key, a client from another address needs it", [
   { http: "GET /sessions", ...OTHER, headers: { Authorization: "Basic sekrit" } },
   { http: "GET /sessions" },
   { http: "GET /nothing", ...OTHER },
-], { env: { TERMINAL_ACCESS_KEY: "sekrit" }, skip: NO_SECOND_LOOPBACK });
-add("access: without a key nothing is checked", [{ http: "GET /sessions", ...OTHER }], { skip: NO_SECOND_LOOPBACK });
-add("access: the key from .env", [{ http: "GET /sessions", ...OTHER }, { http: "GET /sessions?key=from-file", ...OTHER }], { files: { ".env": "TERMINAL_ACCESS_KEY=from-file\n" }, skip: NO_SECOND_LOOPBACK });
-add("access: a WebSocket from another address without the key", [{ ws: "?session=x", ...OTHER }, { ws: "?session=x&key=sekrit", name: "b", ...OTHER }, { recv: "b", until: "close" }], { env: { TERMINAL_ACCESS_KEY: "sekrit" }, skip: NO_SECOND_LOOPBACK });
+], { env: { TERMINAL_ACCESS_KEY: "sekrit" } });
+add("access: without a key nothing is checked", [{ http: "GET /sessions", ...OTHER }], {});
+add("access: the key from .env", [{ http: "GET /sessions", ...OTHER }, { http: "GET /sessions?key=from-file", ...OTHER }], { files: { ".env": "TERMINAL_ACCESS_KEY=from-file\n" } });
+add("access: a WebSocket from another address without the key", [{ ws: "?session=x", ...OTHER }, { ws: "?session=x&key=sekrit", name: "b", ...OTHER }, { recv: "b", until: "close" }], { env: { TERMINAL_ACCESS_KEY: "sekrit" } });
 
 // ═══════════════════════════ WebSocket ═══════════════════════════
 
 const NO_SH = { win32: "$SHELL is a #! script, which Windows does not start" };
-const attach = (query = "?cwd=<CWD>", name = "a") => [{ ws: query, name }, { recv: name, until: { type: "replay-end" } }];
 add("ws: attach by directory starts $SHELL there", [...attach(), { recv: "a", until: { text: "fake shell" } }, LIST], { shell: true, skip: NO_SH });
 add("ws: a second client gets the replay", [...attach(), { recv: "a", until: { text: "fake shell" } }, ...attach("?cwd=<CWD>", "b"), { recv: "b", until: { quiet: 300 } }, LIST], { shell: true, skip: NO_SH });
 add("ws: refused directories (missing, relative, /../)", [
@@ -387,6 +703,29 @@ add("ws: text, JSON of other types and binary frames are typed into the session"
   { send: "a", text: "not json {" },
   { recv: "a", until: { text: "7b\r\n" } },
 ]);
+{
+  // What the session is sent, and how much it has been sent by then.
+  const texts = [nested(3000), `{"type":"ping","t":${nested(39999)}}`, `{"type":"ping","t":${nested(40000)}}`, `{"type":"resize","cols":${nested(100000, "50")},"rows":5}`];
+  const typed = (n) => ({ recv: "a", until: { text: `typed ${[0, 2, 3].slice(0, n).reduce((sum, i) => sum + sentLength(texts[i]), 0)}\r\n` } });
+  add("ws: JSON nested deeper than JavaScript writes it is typed into the session, as what throws is", [
+    create("k", "process.stdin.setRawMode(true); let n = 0, t; process.stdin.on('data', (d) => { n += d.length; clearTimeout(t); t = setTimeout(() => process.stdout.write('typed ' + n + '\\n'), 300) }); process.stdout.write('ready\\n')"),
+    wait("k", "ready\r\n"),
+    ...attach("?session=k"),
+    { recv: "a", until: { quiet: 200 } },
+    // An array: typed.
+    { send: "a", text: texts[0] },
+    typed(1),
+    // A pong whose t is 39999 deep (40000 with the message around it).
+    { send: "a", text: texts[1] },
+    { recv: "a", until: { type: "pong" } },
+    // One deeper throws: typed.
+    { send: "a", text: texts[2] },
+    typed(2),
+    // Number() of arrays this deep throws: typed.
+    { send: "a", text: texts[3] },
+    typed(3),
+  ]);
+}
 add("ws: closing a client leaves the session running", [create("k", QUIET), ...attach("?session=k"), { close: "a" }, { until: "log", contains: "disconnected" }, LIST]);
 add("ws: output reaches every client, after the replay", [
   create("k", ECHO),
@@ -554,6 +893,10 @@ envCase("only the allowed variables of the server reach a session, wtx's own on 
 });
 envCase("what bun loads from .env does not reach a session, but for names on the allow-list", { files: { ".env": "PARITY_SECRET=from-env-file\nLC_FROM_FILE=passes\n" } });
 envCase("PROMPT_COMMAND without one of the server's", { env: { PROMPT_COMMAND: null } });
+// bun raises its own soft limit of open files when it starts (to the hard
+// one, at most 2^20; on macOS, whose hard limit is usually unlimited, the
+// system may refuse that), and a session's program inherits the limits.
+add("env: a session has the server's limits of open files", [{ http: "POST /sessions/k", body: { cmd: ["/bin/sh", "-c", "sleep 0.3; stty -onlcr; ulimit -Sn; ulimit -Hn; echo END; exec sleep 30"] } }, wait("k", "END\n"), { http: "GET /sessions/k/buffer" }], { skip: NO_BIN_SH });
 
 // ═══════════════════════════ an independent verifier's cases (v-) ═══════════════════════════
 
@@ -650,6 +993,16 @@ vEnv("what bun loads from .env, in order", {}, { files: { ".env": "Z_FROM_FILE=1
 // at the package here: the binary takes such a value for the launcher's. Its
 // installed form is below, v-install, with a directory of the user's own.)
 add("v-http: HEAD and OPTIONS on the routes", [create("k", say("x")), wait("k", "x"), { http: "HEAD /sessions" }, { http: "OPTIONS /sessions" }, { http: "HEAD /sessions/k/buffer" }, { http: "OPTIONS /sessions/k" }, { http: "HEAD /summary?cwd=<CWD>" }]);
+add("buffer: tail and offset that parseInt reads as huge, or not at all", [
+  create("k", say("a\\nb\\nc\\n")),
+  wait("k", "c\r\n"),
+  { http: "GET /sessions/k/buffer?tail=99999999999" },
+  { http: "GET /sessions/k/buffer?tail=1e21&offset=1" },
+  { http: "GET /sessions/k/buffer?tail=999999999999999999999" },
+  { http: "GET /sessions/k/buffer?offset=abc&strip=1" },
+  { http: "GET /sessions/k/buffer?tail=4294967295" },
+  { http: "GET /sessions/k/buffer?tail=%201" },
+]);
 add("v-http: an absolute-form request target", [{ http: "GET http://127.0.0.1:{PORT}/sessions" }, { http: "GET http://elsewhere.test/sessions" }]);
 add("v-http: repeated query parameters", [
   create("k", say("one\\ntwo\\nthree\\n")),
@@ -701,7 +1054,7 @@ add("v-start: TERMINAL_WS_PORT with a leading zero", [LIST], { env: { TERMINAL_W
 add("v-start: TERMINAL_WS_HOST localhost", [LIST], { env: { TERMINAL_WS_HOST: "localhost" } });
 add("v-start: TERMINAL_WS_HOST 127.1", [LIST], { env: { TERMINAL_WS_HOST: "127.1" } });
 add("v-start: TERMINAL_WS_HOST ::1", [], { env: { TERMINAL_WS_HOST: "::1" } });
-add("v-access: an empty TERMINAL_ACCESS_KEY from another address", [{ http: "GET /sessions", ...OTHER }, { http: "GET /sessions?key=", ...OTHER }], { env: { TERMINAL_ACCESS_KEY: "" }, skip: NO_SECOND_LOOPBACK });
+add("v-access: an empty TERMINAL_ACCESS_KEY from another address", [{ http: "GET /sessions", ...OTHER }, { http: "GET /sessions?key=", ...OTHER }], { env: { TERMINAL_ACCESS_KEY: "" } });
 
 // ── installed as npm installs it: the first run goes through the launcher ──
 // PARITY_INSTALL (rs/parity/drive.mjs): the TypeScript's side is @snomiao/wtx
@@ -748,10 +1101,9 @@ installed("second run, the user's own WTX_PACKAGE_ROOT and a session", RAWENV_ST
 
 // ═══════════════════════════ systems ═══════════════════════════
 
-// Steps that open a WebSocket from 127.0.0.2 need that loopback address.
+// A client from another address is OTHER: macOS has no 127.0.0.2.
 for (const c of cases) {
-  if (!/"from":"127\.0\.0\.2"/.test(c.env.PARITY_STEPS)) continue;
-  if (!c.skip?.darwin) throw new Error(`${c.name}: a client from 127.0.0.2 needs a skip on darwin`);
+  if (/"from":"127\./.test(c.env.PARITY_STEPS ?? "")) throw new Error(`${c.name}: a client from another address is OTHER ("<OTHER>"), which macOS has too`);
 }
 
 // ═══════════════════════════ write ═══════════════════════════
@@ -769,5 +1121,6 @@ if (flags.has("--list")) {
 } else {
   fs.writeFileSync(OUT, text);
   const skipped = (system) => cases.filter((c) => c.skip?.[system]).length;
-  console.error(`wrote rs/parity.json (${cases.length} cases, every one handed back; skipped on darwin ${skipped("darwin")}, win32 ${skipped("win32")})`);
+  const back = (system) => cases.filter((c) => typeof c.handback === "string" || c.handback?.[system]).length;
+  console.error(`wrote rs/parity.json (${cases.length} cases; handed back on linux ${back("linux")}, darwin ${back("darwin")}, win32 ${back("win32")}; skipped on darwin ${skipped("darwin")}, win32 ${skipped("win32")})`);
 }

@@ -20,3 +20,9 @@ test("with nobody attached the current size stands, and tiny caps are clamped", 
   expect(negotiateSize([{ cols: 1, rows: 1 }], current)).toEqual({ cols: 10, rows: 2 });
   expect(negotiateSize([{ cols: 80.9, rows: 24.2 }], current)).toEqual({ cols: 80, rows: 24 });
 });
+
+test("a cap larger than a session may be made with is cut to 65535", () => {
+  const current = { cols: 120, rows: 40 };
+  expect(negotiateSize([{ cols: 1e9, rows: 70000 }], current)).toEqual({ cols: 65535, rows: 65535 });
+  expect(negotiateSize([{ cols: 1e9, rows: 30 }, { cols: 200, rows: 1e9 }], current)).toEqual({ cols: 200, rows: 30 });
+});
