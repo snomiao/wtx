@@ -1,3 +1,10 @@
+## [0.3.5](https://github.com/snomiao/wtx/compare/v0.3.4...v0.3.5) (2026-12-12)
+
+
+### Bug Fixes
+
+* **server:** keep secrets out of sessions, survive bad sizes, keep first output; --help/--version ([#8](https://github.com/snomiao/wtx/issues/8)) ([94506c7](https://github.com/snomiao/wtx/commit/94506c75b46d8a432e1b4ca273e89057cef214a9))
+
 ## [0.3.4](https://github.com/snomiao/wtx/compare/v0.3.3...v0.3.4) (2026-10-14)
 
 
