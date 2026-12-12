@@ -354,6 +354,16 @@ add("wire: a close reason longer than a close frame holds is cut", [
 // system it runs on, in its own names (on arm64 the architecture is "arm",
 // on macOS the system's product version, not the kernel's).
 add("wire: /bun:info names bun's version and the system", [raw("GET /bun:info HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"), raw("GET /bun:info HTTP/1.1\r\n" + H)]);
+// uWS compares a method's bytes as plain C chars: where char is signed (x64,
+// macOS's arm64, Windows) a byte at or above 0x80 ends the method, and bun
+// answers 505; where it is unsigned (Linux's arm64), 400.
+const latin1Hex = (text) => Buffer.from(text, "latin1").toString("hex");
+add("wire: a method with a byte at or above 0x80 (505 or 400, as C's char is signed or not)", [
+  { rawHex: latin1Hex("G\u00c3\u00a9T /sessions HTTP/1.1\r\n" + H) },
+  { rawHex: latin1Hex("GET\u0080 /sessions HTTP/1.1\r\n" + H) },
+  { rawHex: latin1Hex("\u00ffGET /sessions HTTP/1.1\r\n" + H) },
+  LIST,
+]);
 
 // ═══════════════════════════ POST /sessions/:key ═══════════════════════════
 

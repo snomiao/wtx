@@ -9,8 +9,9 @@
 //!   that starts with `/` (or any target after `CONNECT`, or an absolute
 //!   `http://` / `https://` target), one space and exactly `HTTP/1.1` or
 //!   `HTTP/1.0`, then CRLF. A byte other than a letter or `-` in the method is
-//!   a 400, a byte at or above 0x80 there or a wrong version a 505, a target
-//!   that is none of those a 400 (an HTTP/2 preface too);
+//!   a 400, a byte at or above 0x80 there a 505 where C's `char` is signed
+//!   and a 400 where it is not ([`UNSIGNED_CHAR`]), a wrong version a 505, a
+//!   target that is none of those a 400 (an HTTP/2 preface too);
 //! * a header field is a token, `:` right after it, and a value of any bytes
 //!   but the controls other than TAB, ending in CRLF (a bare CR is a 400);
 //!   values lose their leading and trailing spaces and tabs; more than 198
@@ -428,11 +429,22 @@ fn is_method_char(c: u8) -> bool {
     c.is_ascii_alphabetic() || c == b'-'
 }
 
+/// Whether C's plain `char` is unsigned on the platform this is built for,
+/// as it is for the uWS bun is built with there: unsigned on Linux's arm64,
+/// signed on x64, on macOS's arm64 and on Windows (Rust's `c_char` follows
+/// the platform's C ABI). `consumeRequestLine` compares a method's bytes as
+/// `char`: where it is signed, a byte at or above 0x80 ends the method (and
+/// the request is a 505, as no space follows); where it is unsigned, it is
+/// a byte of the method that is not a letter (a 400): as bun 1.4.5 answers
+/// on linux-x64 and on linux-arm64 (rs/parity/wire.ts, `unsignedChar`).
+pub const UNSIGNED_CHAR: bool = std::ffi::c_char::MIN == 0;
+
 /// `consumeRequestLine`. `buf` has the sentinel CR at `end`, then `a`.
-fn request_line(buf: &[u8], start: usize, end: usize) -> Line {
+fn request_line(buf: &[u8], start: usize, end: usize, unsigned_char: bool) -> Line {
     let mut p = start;
-    // A signed char: bytes at or above 0x80 end the method.
-    while (buf[p] as i8) > 32 {
+    // `data[0] > 32` of a `char`: where it is signed, bytes at or above 0x80
+    // end the method.
+    while (if unsigned_char { i32::from(buf[p]) } else { i32::from(buf[p] as i8) }) > 32 {
         if !is_method_char(buf[p]) {
             return Line::Error(400);
         }
@@ -529,8 +541,8 @@ fn trim(mut v: &[u8]) -> &[u8] {
 }
 
 /// `getHeaders`: one head from `buf[start..end]`.
-fn get_headers(buf: &[u8], start: usize, end: usize) -> Head<'_> {
-    let (mut p, method, target, ancient, connect) = match request_line(buf, start, end) {
+fn get_headers(buf: &[u8], start: usize, end: usize, unsigned_char: bool) -> Head<'_> {
+    let (mut p, method, target, ancient, connect) = match request_line(buf, start, end, unsigned_char) {
         Line::Ok {
             pos,
             method,
@@ -650,6 +662,8 @@ pub struct Parser {
     /// A `CONNECT` request was dispatched: later bytes are its data.
     pub is_connect_request: bool,
     chunk_extensions: u64,
+    /// C's `char` is unsigned ([`UNSIGNED_CHAR`] where the server runs).
+    unsigned_char: bool,
 }
 
 enum Fence {
@@ -673,8 +687,14 @@ fn padded(data: &[u8]) -> Vec<u8> {
 }
 
 impl Parser {
+    /// A parser as bun's uWS on this platform has it.
     pub fn new() -> Parser {
-        Parser::default()
+        Parser::with_unsigned_char(UNSIGNED_CHAR)
+    }
+
+    /// A parser as bun's uWS has it where C's `char` is unsigned or not.
+    pub fn with_unsigned_char(unsigned_char: bool) -> Parser {
+        Parser { unsigned_char, ..Parser::default() }
     }
 
     /// Whether part of a head waits for more bytes.
@@ -696,7 +716,7 @@ impl Parser {
             if self.saw_connection_close {
                 return Fence::Done(end_all);
             }
-            let (consumed, mut req) = match get_headers(&buf, at, end_all) {
+            let (consumed, mut req) = match get_headers(&buf, at, end_all, self.unsigned_char) {
                 Head::Ok(consumed, req) => (consumed, req),
                 Head::Short => return Fence::Done(at),
                 Head::Error(status) => return Fence::Error(status),
@@ -954,4 +974,35 @@ fn chunked_error(state: u64) -> Option<u16> {
         return Some(431);
     }
     Some(400)
+}
+
+#[cfg(test)]
+mod char_tests {
+    use super::*;
+
+    /// Rust's `c_char`, and so the parser, is unsigned where bun's uWS has
+    /// an unsigned `char`: on Linux's arm64, and on none of the other
+    /// platforms the package is built for.
+    #[test]
+    fn c_char_is_unsigned_on_linux_arm64_only() {
+        assert_eq!(UNSIGNED_CHAR, cfg!(all(target_os = "linux", target_arch = "aarch64")));
+    }
+
+    /// `G\xC3\xA9T`, `GET\x80` and `\xFFGET` as methods, as bun 1.4.5
+    /// answers them on linux-x64 (signed) and linux-arm64 (unsigned).
+    #[test]
+    fn a_method_byte_at_or_above_0x80_is_a_505_or_a_400() {
+        for (method, signed, unsigned) in [(&b"G\xC3\xA9T"[..], 505, 400), (&b"GET\x80"[..], 505, 400), (&b"\xFFGET"[..], 400, 400)] {
+            let mut data = method.to_vec();
+            data.extend_from_slice(b" /x HTTP/1.1\r\nHost: x\r\n\r\n");
+            for (unsigned_char, want) in [(false, signed), (true, unsigned)] {
+                let buf = padded(&data);
+                let got = match request_line(&buf, 0, data.len(), unsigned_char) {
+                    Line::Error(code) => code,
+                    _ => 0,
+                };
+                assert_eq!(got, want, "{:?} with an unsigned char: {unsigned_char}", String::from_utf8_lossy(method));
+            }
+        }
+    }
 }

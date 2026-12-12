@@ -263,7 +263,7 @@ pub(crate) async fn connection(shared: Shared, stream: TcpStream, peer: SocketAd
     tokio::task::spawn_local(writer(client.clone()));
     let ip = peer.ip().to_string();
     let mut conn =
-        http::Conn::with_config(http::Config { development: true, hostname: Some(host), peer_is_loopback: peer.ip().is_loopback(), bun_info: bun_info(), development_error_page: String::new() });
+        http::Conn::with_config(http::Config { development: true, hostname: Some(host), peer_is_loopback: peer.ip().is_loopback(), bun_info: bun_info(), development_error_page: String::new(), unsigned_char: crate::wire::parser::UNSIGNED_CHAR });
     let mut buf = vec![0u8; 64 * 1024];
     let mut events: VecDeque<http::Event> = VecDeque::new();
     let mut waiting: Option<Waiting> = None;

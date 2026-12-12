@@ -441,6 +441,16 @@
    }
   },
   {
+   "name": "wire: a method with a byte at or above 0x80 (505 or 400, as C's char is signed or not)",
+   "args": [],
+   "env": {
+    "PARITY_STEPS": "[{\"rawHex\":\"47c3a954202f73657373696f6e7320485454502f312e310d0a486f73743a203132372e302e302e310d0a436f6e6e656374696f6e3a20636c6f73650d0a0d0a\"},{\"rawHex\":\"47455480202f73657373696f6e7320485454502f312e310d0a486f73743a203132372e302e302e310d0a436f6e6e656374696f6e3a20636c6f73650d0a0d0a\"},{\"rawHex\":\"ff474554202f73657373696f6e7320485454502f312e310d0a486f73743a203132372e302e302e310d0a436f6e6e656374696f6e3a20636c6f73650d0a0d0a\"},{\"http\":\"GET /sessions\"}]"
+   },
+   "handback": {
+    "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
+   }
+  },
+  {
    "name": "create: a session running a command, listed and read back",
    "args": [],
    "env": {

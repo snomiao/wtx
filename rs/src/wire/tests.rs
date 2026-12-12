@@ -163,13 +163,14 @@ struct Replay {
 }
 
 impl Replay {
-    fn new(prod: bool, bun: &str) -> Replay {
+    fn new(prod: bool, bun: &str, unsigned_char: bool) -> Replay {
         let config = http::Config {
             development: !prod,
             hostname: Some("127.0.0.1".into()),
             peer_is_loopback: true,
             bun_info: http::bun_info(bun, "<os>", "<arch>", "<version>"),
             development_error_page: "<dev-error-page>".into(),
+            unsigned_char,
         };
         let mut conn = Conn::with_config(config);
         conn.set_date("Thu, 01 Jan 1970 00:00:00 GMT");
@@ -418,9 +419,9 @@ impl Replay {
 }
 
 /// Replays a recorded case: (out, closed, seen) as the recorder writes them.
-fn replay(case: &Value, bun: &str) -> (String, bool, Value) {
+fn replay(case: &Value, bun: &str, unsigned_char: bool) -> (String, bool, Value) {
     let prod = case.get("mode").and_then(Value::as_str) == Some("prod");
-    let mut r = Replay::new(prod, bun);
+    let mut r = Replay::new(prod, bun, unsigned_char);
     for step in expand(&case["steps"]).as_array().unwrap() {
         match step {
             Value::Number(ms) => {
@@ -443,13 +444,24 @@ fn replay(case: &Value, bun: &str) -> (String, bool, Value) {
     (out, closed, Value::Array(r.seen))
 }
 
+/// Every case of a section as bun records it where C's `char` is signed
+/// (linux-x64, macOS, Windows), and the cases recorded differently where it
+/// is unsigned (linux-arm64: the fixture's `unsignedChar`, by index), each
+/// replayed with the parser set that way.
 fn replay_section(section: &str) {
     let fixture = crate::testdata::wire();
     let bun = fixture["bun"].as_str().unwrap();
-    let cases = fixture[section].as_array().unwrap();
+    let signed = fixture[section].as_array().unwrap();
+    let mut cases: Vec<(&Value, bool)> = signed.iter().map(|case| (case, false)).collect();
+    for entry in fixture["unsignedChar"][section].as_array().map_or(&[][..], Vec::as_slice) {
+        let case = &entry[1];
+        let base = &signed[entry[0].as_u64().unwrap() as usize];
+        assert_eq!(case["name"], base["name"], "unsignedChar.{section} names the case at its index");
+        cases.push((case, true));
+    }
     let mut bad = Vec::new();
-    for case in cases {
-        let (out, closed, seen) = replay(case, bun);
+    for &(case, unsigned_char) in &cases {
+        let (out, closed, seen) = replay(case, bun, unsigned_char);
         let want_out = expand(&case["out"]);
         let want_seen = expand(&case["seen"]);
         let mut diffs = Vec::new();
@@ -463,7 +475,8 @@ fn replay_section(section: &str) {
             diffs.push(format!("   seen bun {}\n        rs  {}", clip(&want_seen.to_string()), clip(&seen.to_string())));
         }
         if !diffs.is_empty() {
-            bad.push(format!("{} {}\n{}", section, case["name"], diffs.join("\n")));
+            let char_kind = if unsigned_char { " (unsigned char)" } else { "" };
+            bad.push(format!("{} {}{char_kind}\n{}", section, case["name"], diffs.join("\n")));
         }
     }
     for b in bad.iter().take(40) {
@@ -488,4 +501,16 @@ fn http_is_what_bun_does() {
 #[test]
 fn ws_is_what_bun_does() {
     replay_section("ws");
+}
+
+/// What bun records differently where C's `char` is unsigned is replayed
+/// above, for http and ws; a difference in another section would go
+/// untested.
+#[test]
+fn unsigned_char_differences_are_all_replayed() {
+    let fixture = crate::testdata::wire();
+    let sections = fixture["unsignedChar"].as_object().expect("the fixture's unsignedChar");
+    for (section, entries) in sections {
+        assert!(section == "http" || section == "ws" || entries.as_array().is_some_and(Vec::is_empty), "unsignedChar.{section} is not replayed");
+    }
 }

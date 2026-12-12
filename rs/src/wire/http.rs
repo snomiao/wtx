@@ -144,6 +144,10 @@ pub struct Config {
     /// The body of the development error page (bun's is its own HTML page
     /// with the error, which is not reproduced).
     pub development_error_page: String,
+    /// C's `char` is unsigned for bun's uWS ([`super::parser::UNSIGNED_CHAR`]
+    /// on the platform the server runs on), which decides one answer of its
+    /// request-line parser.
+    pub unsigned_char: bool,
 }
 
 impl Default for Config {
@@ -154,6 +158,7 @@ impl Default for Config {
             peer_is_loopback: true,
             bun_info: bun_info("1.4.5", "linux", "x64", ""),
             development_error_page: "<!doctype html><title>500</title>".to_string(),
+            unsigned_char: super::parser::UNSIGNED_CHAR,
         }
     }
 }
@@ -677,7 +682,7 @@ impl Conn {
 
     pub fn with_config(config: Config) -> Conn {
         Conn {
-            parser: Parser::new(),
+            parser: Parser::with_unsigned_char(config.unsigned_char),
             st: State {
                 config,
                 date: response::date(0),

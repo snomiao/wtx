@@ -837,18 +837,45 @@ async function record() {
   servers.dev.proc.kill();
   servers.prod.proc.kill();
 
-  const text = JSON.stringify(fixture) + "\n";
+  // bun's HTTP parser (uWS's C++) compares the bytes of a request line's
+  // method as plain C `char`s (`while (data[0] > 32)` in consumeRequestLine),
+  // whose sign is the platform's: signed on x64, on macOS's arm64 and on
+  // Windows, unsigned on Linux's arm64. Where it is unsigned, a byte at or
+  // above 0x80 in a method makes an invalid method (400), not a wrong version
+  // (505). So the fixture is what bun records where `char` is signed, and
+  // `unsignedChar` holds, by section, the entries recorded differently on
+  // linux-arm64 as [index, entry]. rs/src/wire/parser.rs follows the
+  // platform's `char`, and rs/src/wire/tests.rs replays both.
+  const SECTIONS = ["http", "ws", "href", "requrl"] as const;
+  const UNSIGNED_CHAR = process.platform === "linux" && process.arch === "arm64";
+  const old: Record<string, any> | null = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null;
+  const stored: Record<string, [number, unknown][]> = old?.unsignedChar ?? {};
+  const signedPart = (f: Record<string, any>) => {
+    const { unsignedChar: _, ...rest } = f;
+    return rest;
+  };
+  /** What the file says this platform records. */
+  let want: Record<string, any> | null = null;
+  if (old) {
+    want = signedPart(old);
+    if (UNSIGNED_CHAR) {
+      for (const key of SECTIONS) {
+        want[key] = [...want[key]];
+        for (const [i, entry] of stored[key] ?? []) want[key][i] = entry;
+      }
+    }
+  }
+  const kind = UNSIGNED_CHAR ? " (where C's char is unsigned: unsignedChar)" : "";
   if (check) {
-    if (!existsSync(file) || readFileSync(file, "utf8") !== text) {
-      console.error(`rs/src/testdata/wire.json is not what this bun (${Bun.version}) records; run \`bun rs/parity/wire.ts\``);
+    if (!want || JSON.stringify(want) !== JSON.stringify(fixture)) {
+      console.error(`rs/src/testdata/wire.json is not what this bun (${Bun.version}) records${kind}; run \`bun rs/parity/wire.ts\``);
       // --diff: each entry that differs, by its section, index and name, from
       // a little before the first character that differs; at most 40 shown.
-      if (process.argv.includes("--diff") && existsSync(file)) {
-        const old = JSON.parse(readFileSync(file, "utf8"));
-        if (old.bun !== fixture.bun) console.error(`  recorded with bun ${old.bun}, now ${fixture.bun}`);
+      if (process.argv.includes("--diff") && want) {
+        if (want.bun !== fixture.bun) console.error(`  recorded with bun ${want.bun}, now ${fixture.bun}`);
         let shown = 0;
-        for (const key of ["http", "ws", "href", "requrl"]) {
-          const a = old[key] ?? [];
+        for (const key of SECTIONS) {
+          const a = want[key] ?? [];
           const b = (fixture as any)[key];
           let differ = 0;
           for (let i = 0; i < Math.max(a.length, b.length); i++) {
@@ -868,10 +895,31 @@ async function record() {
       }
       process.exit(1);
     }
-    console.error(`rs/src/testdata/wire.json is what bun ${Bun.version} records`);
+    console.error(`rs/src/testdata/wire.json is what bun ${Bun.version} records${kind}`);
   } else {
+    let full: Record<string, unknown>;
+    if (UNSIGNED_CHAR) {
+      // Only what differs here: the rest is recorded where char is signed.
+      if (!old || old.bun !== fixture.bun || SECTIONS.some((key) => old[key]?.length !== (fixture as any)[key].length)) {
+        console.error(`record rs/src/testdata/wire.json with bun ${Bun.version} where C's char is signed (linux-x64, macOS, Windows) first; here only what differs is written`);
+        process.exit(1);
+      }
+      const differs: Record<string, [number, unknown][]> = {};
+      for (const key of SECTIONS) {
+        const entries: [number, unknown][] = [];
+        (fixture as any)[key].forEach((entry: unknown, i: number) => {
+          if (JSON.stringify(entry) !== JSON.stringify(old[key][i])) entries.push([i, entry]);
+        });
+        if (entries.length) differs[key] = entries;
+      }
+      full = { ...signedPart(old), unsignedChar: differs };
+    } else {
+      full = { ...fixture, unsignedChar: stored };
+      if (Object.keys(stored).length) console.error("kept unsignedChar as it was: proof.sh checks it on linux-arm64 (or record it there)");
+    }
+    const text = JSON.stringify(full) + "\n";
     writeFileSync(file, text);
-    console.error(`recorded rs/src/testdata/wire.json with bun ${Bun.version} (${text.length} bytes)`);
+    console.error(`recorded rs/src/testdata/wire.json with bun ${Bun.version}${kind} (${text.length} bytes)`);
   }
   process.exit(0);
 }
