@@ -405,7 +405,8 @@ fn log(stderr: bool, line: &str) {
 pub(crate) struct RealWorld {
     env: Vec<(String, String)>,
     cwd: String,
-    ptys: RefCell<Vec<Option<Arc<pty::Pty>>>>,
+    /// bun-pty's registry: the PTYs not yet closed, by number.
+    ptys: RefCell<HashMap<usize, Arc<pty::Pty>>>,
     /// PTYs spawned during the current event, whose read loops are to start.
     started: RefCell<Vec<usize>>,
     clients: RefCell<HashMap<usize, Rc<net::Client>>>,
@@ -453,11 +454,7 @@ impl api::World for RealWorld {
         set(&mut env, "TERM", &term);
         match pty::Pty::spawn(cmdline, cwd, &env, pty::to_int32(cols), pty::to_int32(rows)) {
             Some(handle) => {
-                let mut ptys = self.ptys.borrow_mut();
-                if ptys.len() <= id {
-                    ptys.resize(id + 1, None);
-                }
-                ptys[id] = Some(handle);
+                self.ptys.borrow_mut().insert(id, handle);
                 self.started.borrow_mut().push(id);
                 true
             }
@@ -478,17 +475,19 @@ impl api::World for RealWorld {
             Effect::Stdout(line) => log(false, line),
             Effect::Stderr(line) => log(true, line),
             Effect::PtyWrite { pty, bytes } => {
-                if let Some(Some(p)) = self.ptys.borrow().get(*pty) {
+                if let Some(p) = self.ptys.borrow().get(pty) {
                     p.write(bytes);
                 }
             }
             Effect::PtyResize { pty, cols, rows } => {
-                if let Some(Some(p)) = self.ptys.borrow().get(*pty) {
+                if let Some(p) = self.ptys.borrow().get(pty) {
                     p.resize(pty::to_int32(*cols), pty::to_int32(*rows));
                 }
             }
             Effect::PtyKill { pty } => {
-                if let Some(Some(p)) = self.ptys.borrow().get(*pty) {
+                // bun_pty_kill, then bun_pty_close: out of the registry.
+                let handle = self.ptys.borrow_mut().remove(pty);
+                if let Some(p) = handle {
                     p.kill_and_close();
                 }
             }
@@ -569,7 +568,7 @@ pub(crate) fn with_core<R>(shared: &Shared, f: impl FnOnce(&mut api::Server, &Re
     TIMERS.with(|t| t.notify_one());
     let started: Vec<usize> = std::mem::take(&mut *shared.borrow().world.started.borrow_mut());
     for id in started {
-        let handle = shared.borrow().world.ptys.borrow()[id].clone();
+        let handle = shared.borrow().world.ptys.borrow().get(&id).cloned();
         if let Some(handle) = handle {
             tokio::task::spawn_local(read_loop(shared.clone(), id, handle));
         }
@@ -611,8 +610,37 @@ async fn read_loop(shared: Shared, id: usize, handle: Arc<pty::Pty>) {
     }
 }
 
+/// How long accepting waits when the process has no descriptor left.
+const ACCEPT_BACKOFF: std::time::Duration = std::time::Duration::from_millis(20);
+
+/// The stack of the server's thread. JavaScriptCore writes JSON 40000
+/// arrays and objects deep before it gives up (js::STRINGIFY_DEPTH), and
+/// the handlers here recurse that deep too (writing such a value, dropping
+/// it); the main thread's stack (8 MiB at most, often) is not always
+/// enough. Only what is used is ever touched.
+const SERVER_STACK: usize = 512 << 20;
+
 /// Serves until the process is ended.
 pub fn run(plan: Plan) -> ! {
+    let (tx, rx) = std::sync::mpsc::channel::<Plan>();
+    let thread = std::thread::Builder::new().name("wtx".into()).stack_size(SERVER_STACK).spawn(move || {
+        if let Ok(plan) = rx.recv() {
+            serve(plan);
+        }
+    });
+    match thread {
+        Ok(thread) => {
+            if tx.send(plan).is_ok() && thread.join().is_err() {
+                // A panic, already reported as the main thread's would be.
+                std::process::exit(101);
+            }
+        }
+        Err(_) => serve(plan),
+    }
+    std::process::exit(0)
+}
+
+fn serve(plan: Plan) {
     raise_open_files_limit();
     let Plan { listener, port, config, env, cwd, host } = plan;
     let core = Core {
@@ -620,7 +648,7 @@ pub fn run(plan: Plan) -> ! {
         world: RealWorld {
             env,
             cwd,
-            ptys: RefCell::new(Vec::new()),
+            ptys: RefCell::new(HashMap::new()),
             started: RefCell::new(Vec::new()),
             clients: RefCell::new(HashMap::new()),
             closing: RefCell::new(Vec::new()),
@@ -636,12 +664,21 @@ pub fn run(plan: Plan) -> ! {
         let listener = tokio::net::TcpListener::from_std(listener).expect("a listener");
         tokio::task::spawn_local(timers(shared.clone()));
         loop {
-            if let Ok((stream, peer)) = listener.accept().await {
-                tokio::task::spawn_local(net::connection(shared.clone(), stream, peer, host.clone()));
+            match listener.accept().await {
+                Ok((stream, peer)) => {
+                    tokio::task::spawn_local(net::connection(shared.clone(), stream, peer, host.clone()));
+                }
+                // Out of descriptors (or memory for a socket): the connection
+                // stays queued. usockets polls again at once and so spins
+                // (loop.c: "Todo: start timer here"; bun 1.4.5 at 99% of a
+                // CPU); here the next try waits a moment.
+                Err(e) if matches!(e.raw_os_error(), Some(libc::EMFILE | libc::ENFILE | libc::ENOBUFS | libc::ENOMEM)) => {
+                    tokio::time::sleep(ACCEPT_BACKOFF).await;
+                }
+                Err(_) => {}
             }
         }
     });
-    std::process::exit(0)
 }
 
 /// The resize debounce's timers (setTimeout of 50 ms): asleep until the

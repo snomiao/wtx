@@ -240,6 +240,10 @@ impl Replay {
                     queue.extend(self.conn.answer(answer));
                 }
                 Event::Body(bytes) => self.body.extend(bytes),
+                Event::TooLarge => {
+                    self.later = None;
+                    self.body.clear();
+                }
                 Event::End => match self.later.take().expect("a request answered later") {
                     Later::Body => {
                         self.seen.push(json!(["body", latin1(&std::mem::take(&mut self.body))]));

@@ -217,15 +217,73 @@ struct Client {
     cap: Option<TermSize>,
 }
 
+/// Objects by number, numbered in the order they are made (no number is
+/// given twice); each is let go of once nothing in the TypeScript could
+/// reach its object any more.
+#[derive(Debug)]
+struct Arena<T> {
+    items: std::collections::HashMap<usize, T>,
+    next: usize,
+}
+
+impl<T> Default for Arena<T> {
+    fn default() -> Self {
+        Arena { items: std::collections::HashMap::new(), next: 0 }
+    }
+}
+
+impl<T> Arena<T> {
+    /// The number the next object gets.
+    fn next_id(&self) -> usize {
+        self.next
+    }
+
+    fn insert(&mut self, item: T) -> usize {
+        let id = self.next;
+        self.next += 1;
+        self.items.insert(id, item);
+        id
+    }
+
+    fn get(&self, id: usize) -> Option<&T> {
+        self.items.get(&id)
+    }
+
+    fn get_mut(&mut self, id: usize) -> Option<&mut T> {
+        self.items.get_mut(&id)
+    }
+
+    fn remove(&mut self, id: usize) -> Option<T> {
+        self.items.remove(&id)
+    }
+}
+
+impl<T> std::ops::Index<usize> for Arena<T> {
+    type Output = T;
+    fn index(&self, id: usize) -> &T {
+        &self.items[&id]
+    }
+}
+
+impl<T> std::ops::IndexMut<usize> for Arena<T> {
+    fn index_mut(&mut self, id: usize) -> &mut T {
+        self.items.get_mut(&id).expect("an object still held")
+    }
+}
+
 /// The server: its sessions, clients, PTYs and timers.
 pub struct Server {
     config: Config,
-    /// Every session object ever made; the map below names the live ones.
-    sessions: Vec<Session>,
+    /// The session objects something can still reach: those the map below
+    /// names. One leaves with its key (DELETE, a session made under its
+    /// key, a fresh one for an ended session's directory), its PTY with it
+    /// (killed or ended by then: no listener of it runs again).
+    sessions: Arena<Session>,
     /// `sessions`, the Map: key → session, in insertion order.
     table: Vec<(String, usize)>,
-    ptys: Vec<Pty>,
-    clients: Vec<Client>,
+    ptys: Arena<Pty>,
+    /// The WebSockets from their upgrade to their close.
+    clients: Arena<Client>,
     /// `resizeDebounce`: one timer per key, (due, order, key).
     timers: BTreeMap<String, (f64, u64)>,
     timer_order: u64,
@@ -266,15 +324,35 @@ fn one_segment<'a>(path: &'a str, prefix: &str, suffix: &str) -> Option<&'a str>
 
 impl Server {
     pub fn new(config: Config) -> Self {
-        Server { config, sessions: Vec::new(), table: Vec::new(), ptys: Vec::new(), clients: Vec::new(), timers: BTreeMap::new(), timer_order: 0, effects: Vec::new() }
+        Server { config, sessions: Arena::default(), table: Vec::new(), ptys: Arena::default(), clients: Arena::default(), timers: BTreeMap::new(), timer_order: 0, effects: Vec::new() }
     }
 
     fn live(&self, key: &str) -> Option<usize> {
         self.table.iter().find(|(k, _)| k == key).map(|(_, id)| *id)
     }
 
+    /// `sessions.delete(key)`: the session object, its replay buffer and
+    /// its PTY's state go with it (clients find a session by key, and a
+    /// killed or ended PTY tells nothing more).
     fn forget(&mut self, key: &str) {
+        let gone: Vec<usize> = self.table.iter().filter(|(k, _)| k == key).map(|(_, id)| *id).collect();
         self.table.retain(|(k, _)| k != key);
+        for id in gone {
+            if let Some(session) = self.sessions.remove(id) {
+                self.ptys.remove(session.pty);
+            }
+        }
+    }
+
+    /// How many sessions, PTYs and clients the server holds (for tests).
+    pub fn held(&self) -> (usize, usize, usize) {
+        (self.sessions.items.len(), self.ptys.items.len(), self.clients.items.len())
+    }
+
+    /// A client that never became a WebSocket (the upgrade did not happen):
+    /// nothing refers to it.
+    pub fn drop_client(&mut self, client: usize) {
+        self.clients.remove(client);
     }
 
     /// An effect, done by the World as it happens and kept in [`Server::effects`].
@@ -290,15 +368,20 @@ impl Server {
 
     // ── bun-pty's Terminal ─────────────────────────────────────────────
 
+    /// Whether the PTY is killed (`_closing`), or gone with its session.
+    fn closed(&self, pty: usize) -> bool {
+        self.ptys.get(pty).is_none_or(|p| p.closing)
+    }
+
     fn pty_write(&mut self, world: &dyn World, pty: usize, text: &str) {
-        if self.ptys[pty].closing {
+        if self.closed(pty) {
             return;
         }
         self.push(world, Effect::PtyWrite { pty, bytes: text.as_bytes().to_vec() });
     }
 
     fn pty_resize(&mut self, world: &dyn World, pty: usize, cols: f64, rows: f64) {
-        if self.ptys[pty].closing {
+        if self.closed(pty) {
             return;
         }
         self.push(world, Effect::PtyResize { pty, cols, rows });
@@ -307,7 +390,7 @@ impl Server {
     /// `kill()`: once; bun-pty reports the exit at once, whether or not the
     /// program had ended already, and the server passes it on once.
     fn pty_kill(&mut self, world: &dyn World, pty: usize) -> Result<(), &'static str> {
-        if self.ptys[pty].closing {
+        if self.closed(pty) {
             return Ok(());
         }
         self.ptys[pty].closing = true;
@@ -321,7 +404,9 @@ impl Server {
     /// some text reaches the server.
     pub fn pty_data(&mut self, world: &dyn World, pty: usize, bytes: &[u8]) -> Result<(), &'static str> {
         for read in bytes.chunks(4096) {
-            let state = &mut self.ptys[pty];
+            let Some(state) = self.ptys.get_mut(pty) else {
+                return Ok(());
+            };
             if state.closing || state.ended {
                 return Ok(());
             }
@@ -336,7 +421,9 @@ impl Server {
 
     /// The program ended: what the decoder still holds, then the exit.
     pub fn pty_exit(&mut self, world: &dyn World, pty: usize) -> Result<(), &'static str> {
-        let state = &mut self.ptys[pty];
+        let Some(state) = self.ptys.get_mut(pty) else {
+            return Ok(());
+        };
         if state.closing || state.ended {
             return Ok(());
         }
@@ -367,16 +454,15 @@ impl Server {
         let cmdline: Vec<String> = lossy.iter().map(|c| server::sh_quote(c)).collect();
         let cmdline = cmdline.join(" ");
         let env = server::pty_env(&world.env_list(), &self.config.hostname, &self.config.zdotdir, &cwd_text);
-        if !world.spawn(self.ptys.len(), &cmdline, &cwd_text, cols, rows, &env) {
+        if !world.spawn(self.ptys.next_id(), &cmdline, &cwd_text, cols, rows, &env) {
             self.push(world, Effect::SpawnFailed { cmdline });
             return Ok(Created::SpawnFailed);
         }
-        let pty = self.ptys.len();
-        let id = self.sessions.len();
-        self.ptys.push(Pty { session: id, ..Pty::default() });
+        let id = self.sessions.next_id();
+        let pty = self.ptys.insert(Pty { session: id, ..Pty::default() });
         self.push(world, Effect::Spawn { pty, cmdline, cwd: cwd_text.clone(), cols, rows, env });
         let now = world.now();
-        self.sessions.push(Session {
+        self.sessions.insert(Session {
             key: key.to_string(),
             pty,
             buffer: ReplayBuffer::default(),
@@ -457,7 +543,7 @@ impl Server {
 
     /// Whether the PTY's read loop has stopped (`_closing`: it was killed).
     pub fn pty_closing(&self, pty: usize) -> bool {
-        self.ptys.get(pty).is_some_and(|p| p.closing)
+        self.closed(pty)
     }
 
     /// The clock has moved on: the timers that are due fire, in the order
@@ -477,7 +563,7 @@ impl Server {
         if self.sessions[id].clients.is_empty() || self.sessions[id].exited {
             return;
         }
-        let caps: Vec<TermSize> = self.sessions[id].clients.iter().filter_map(|c| self.clients[*c].cap).collect();
+        let caps: Vec<TermSize> = self.sessions[id].clients.iter().filter_map(|c| self.clients.get(*c).and_then(|c| c.cap)).collect();
         let session = &self.sessions[id];
         let next = server::negotiate_size(&caps, TermSize { cols: session.cols, rows: session.rows });
         if next.cols == session.cols && next.rows == session.rows {
@@ -543,6 +629,18 @@ impl Server {
                 Ok(outcome) => outcome,
                 Err(message) => self.error(world, message),
             },
+        }
+    }
+
+    /// The body outgrew bun's maxRequestBodySize: bun has answered 413
+    /// itself, and the handler's read of the body rejects. POST
+    /// /sessions/:key catches that and goes on with the defaults (`{}`, as
+    /// for a body that is not JSON), making the session; what it answers is
+    /// not written. POST /sessions/:key/input rejects, and nothing is
+    /// written to the PTY.
+    pub fn body_failed(&mut self, world: &dyn World, pending: &Pending) {
+        if let Pending::Create { key } = pending {
+            let _ = self.post_session(world, key, b"");
         }
     }
 
@@ -678,8 +776,7 @@ impl Server {
         }
 
         if req.websocket {
-            let client = self.clients.len();
-            self.clients.push(Client { search: req.search.clone(), ..Client::default() });
+            let client = self.clients.insert(Client { search: req.search.clone(), ..Client::default() });
             return Ok(Answer(Outcome::Upgrade { client }));
         }
         Ok(Answer(text_response(426, "WebSocket upgrade expected")))
@@ -691,7 +788,6 @@ impl Server {
         let body = match js::json_parse(&js::text_decode(body)) {
             Parsed::Value(value) => value,
             Parsed::Invalid => Json::Object(Vec::new()),
-            Parsed::Unsupported => return Err("JSON that this module does not parse as JSON.parse does"),
         };
         // `?? {}`: a body of null takes the defaults.
         let body = if body == Json::Null { Json::Object(Vec::new()) } else { body };
@@ -701,7 +797,7 @@ impl Server {
                 let strings: Option<Vec<JsString>> = items.iter().map(|item| if let Json::String(s) = item { (!s.0.contains(&0)).then(|| s.clone()) } else { None }).collect();
                 match strings.filter(|strings| !strings[0].is_empty()) {
                     Some(strings) => strings,
-                    None => return Ok(text_response(400, &format!("invalid cmd: {}", js::json_stringify(body.get("cmd").unwrap())))),
+                    None => return Ok(text_response(400, &format!("invalid cmd: {}", js::json_stringify(body.get("cmd").unwrap())?))),
                 }
             }
             _ => vec![JsString::new(&world.env("SHELL").filter(|s| !s.is_empty()).unwrap_or_else(|| "bash".into()))],
@@ -711,7 +807,7 @@ impl Server {
         let number = |name: &str, default: f64| -> Result<f64, &'static str> {
             match body.get(name) {
                 None | Some(Json::Null) => Ok(default),
-                Some(value) => value.to_number(),
+                Some(value) => value.to_number(js::JOIN_DEPTH_CREATE),
             }
         };
         let cols = server::session_size(number("cols", 80.0)?, MIN_COLS);
@@ -720,7 +816,7 @@ impl Server {
             (Some(cols), Some(rows)) => (cols, rows),
             (cols, _) => {
                 let name = if cols.is_none() { "cols" } else { "rows" };
-                let shown = js::json_stringify(body.get(name).expect("a size that is not the default"));
+                let shown = js::json_stringify(body.get(name).expect("a size that is not the default"))?;
                 return Ok(text_response(400, &format!("invalid {name}: {shown}")));
             }
         };
@@ -728,7 +824,7 @@ impl Server {
         let raw = match body.get("cwd") {
             None | Some(Json::Null) => JsString::new(&world.env("WTX_DEFAULT_CWD").unwrap_or_else(|| world.cwd())),
             Some(Json::String(s)) => s.clone(),
-            Some(value) => return Ok(text_response(400, &format!("invalid cwd: {}", js::json_stringify(value)))),
+            Some(value) => return Ok(text_response(400, &format!("invalid cwd: {}", js::json_stringify(value)?))),
         };
         let cwd = match self.validate_cwd(world, Some(&raw)) {
             Ok(cwd) => cwd,
@@ -868,7 +964,7 @@ impl Server {
 
     /// `websocket.message`.
     pub fn ws_message(&mut self, world: &dyn World, client: usize, message: &Frame) -> Result<(), &'static str> {
-        let Some(key) = self.clients[client].session_key.clone() else {
+        let Some(key) = self.clients.get(client).and_then(|c| c.session_key.clone()) else {
             return Ok(());
         };
         let Some(id) = self.live(&key) else {
@@ -880,7 +976,6 @@ impl Server {
                 // Within a try: what throws (JSON.parse, null.type, Number() of
                 // an object with a toString of its own) goes to the PTY.
                 match js::json_parse(text) {
-                    Parsed::Unsupported => return Err("JSON nested deeper than this module parses"),
                     Parsed::Invalid | Parsed::Value(Json::Null) => {}
                     Parsed::Value(parsed) => {
                         let kind = parsed.get("type");
@@ -888,7 +983,7 @@ impl Server {
                             let cols = parsed.get("cols").filter(|v| v.truthy());
                             let rows = parsed.get("rows").filter(|v| v.truthy());
                             if let (Some(cols), Some(rows)) = (cols, rows) {
-                                if let (Ok(cols), Ok(rows)) = (cols.to_number(), rows.to_number()) {
+                                if let (Ok(cols), Ok(rows)) = (cols.to_number(js::JOIN_DEPTH_MESSAGE), rows.to_number(js::JOIN_DEPTH_MESSAGE)) {
                                     self.clients[client].cap = Some(server::client_cap(cols, rows));
                                     self.apply_resize(world, &key);
                                     return Ok(());
@@ -898,12 +993,16 @@ impl Server {
                             }
                         }
                         if kind.is_some_and(|k| k.is_str("ping")) {
+                            // JSON.stringify({ type: "pong", t }): t is
+                            // inside one object, and too deep a t throws.
                             let t = match parsed.get("t") {
-                                None | Some(Json::Null) => js::json_number(world.now()).unwrap_or_default(),
-                                Some(value) => js::json_stringify(value),
+                                None | Some(Json::Null) => Ok(js::json_number(world.now()).unwrap_or_default()),
+                                Some(value) => js::json_stringify_inside(value, 1),
                             };
-                            self.send(world, client, Frame::Text(format!("{{\"type\":\"pong\",\"t\":{t}}}")));
-                            return Ok(());
+                            if let Ok(t) = t {
+                                self.send(world, client, Frame::Text(format!("{{\"type\":\"pong\",\"t\":{t}}}")));
+                                return Ok(());
+                            }
                         }
                     }
                 }
@@ -916,7 +1015,8 @@ impl Server {
 
     /// `websocket.close`.
     pub fn ws_close(&mut self, world: &dyn World, client: usize) {
-        let Some(key) = self.clients[client].session_key.clone() else {
+        // The WebSocket is gone: nothing refers to it after this.
+        let Some(key) = self.clients.remove(client).and_then(|c| c.session_key) else {
             return;
         };
         let Some(id) = self.live(&key) else { return };
@@ -1190,5 +1290,65 @@ mod tests {
         let scenarios = list(&data, "scenarios").len();
         eprintln!("{events} events of {scenarios} scenarios: {declined} declined, {reached_end} scenarios compared to the end");
         assert!(reached_end * 2 > scenarios, "only {reached_end} of {scenarios} scenarios reached their end");
+    }
+
+    fn request(method: &str, path: &str, search: &str, body: &str) -> Request {
+        Request { method: method.into(), pathname: path.into(), search: search.into(), authorization: None, websocket: false, body: body.as_bytes().to_vec(), ip: "127.0.0.1".into(), invalid_url: false }
+    }
+
+    #[test]
+    fn what_the_typescript_lets_go_of_is_let_go_of() {
+        let world = TestWorld { now: 0.0, env: BTreeMap::from([("SHELL".to_string(), "/bin/sh".to_string())]), cwd: "/w".into(), existing: HashSet::from(["/w".to_string()]), sends: HashMap::new() };
+        let mut server = Server::new(Config { access_key: String::new(), repo_base: String::new(), hostname: "h".into(), zdotdir: "/z".into() });
+        let status = |outcome: Outcome| match outcome {
+            Outcome::Response { status, .. } => status,
+            other => panic!("{other:?}"),
+        };
+        // DELETE: the session, its replay buffer and its PTY.
+        for i in 0..50 {
+            assert_eq!(status(server.fetch(&world, &request("POST", &format!("/sessions/k{i}"), "", "{}"))), 201);
+            server.pty_data(&world, i, &[b'x'; 5000]).unwrap();
+            assert_eq!(status(server.fetch(&world, &request("DELETE", &format!("/sessions/k{i}"), "", ""))), 200);
+        }
+        assert_eq!(server.held(), (0, 0, 0));
+        // A session made under a key that has one.
+        for _ in 0..50 {
+            assert_eq!(status(server.fetch(&world, &request("POST", "/sessions/same", "", "{}"))), 201);
+        }
+        assert_eq!(server.held(), (1, 1, 0));
+        // Input whose body comes after the session is gone writes nothing.
+        let Head::Body(pending) = server.fetch_head(&world, &request("POST", "/sessions/same/input", "", "")) else { panic!("a body to wait for") };
+        assert_eq!(status(server.fetch(&world, &request("DELETE", "/sessions/same", "", ""))), 200);
+        server.effects.clear();
+        assert_eq!(status(server.fetch_body(&world, &pending, b"ls\r")), 200);
+        assert!(server.effects.is_empty(), "{:?}", server.effects);
+        assert_eq!(server.held(), (0, 0, 0));
+        // A WebSocket's client, from its upgrade to its close; and the
+        // session of a directory whose program ended, made anew.
+        let upgrade = |server: &mut Server| match server.fetch(&world, &Request { websocket: true, ..request("GET", "/", "?cwd=/w", "") }) {
+            Outcome::Upgrade { client } => client,
+            other => panic!("{other:?}"),
+        };
+        let a = upgrade(&mut server);
+        server.ws_open(&world, a).unwrap();
+        assert_eq!(server.held(), (1, 1, 1));
+        // Its program ends (PTYs 0 to 99 were the sessions above).
+        server.pty_exit(&world, 100).unwrap();
+        server.ws_close(&world, a);
+        let b = upgrade(&mut server);
+        server.ws_open(&world, b).unwrap();
+        assert_eq!(server.held(), (1, 1, 1));
+        server.ws_close(&world, b);
+        assert_eq!(server.held(), (1, 1, 0));
+        // A client whose upgrade never happened.
+        let c = upgrade(&mut server);
+        server.drop_client(c);
+        assert_eq!(server.held(), (1, 1, 0));
+        // Events of a PTY that is gone change nothing.
+        server.effects.clear();
+        server.pty_data(&world, 0, b"late").unwrap();
+        server.pty_exit(&world, 0).unwrap();
+        assert!(server.effects.is_empty());
+        assert!(server.pty_closing(0));
     }
 }

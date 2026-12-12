@@ -139,42 +139,24 @@ impl Pty {
 
     fn start(builder: CommandBuilder, size: PtySize) -> Option<Arc<Pty>> {
         let pair = native_pty_system().openpty(size).ok()?;
-        let mut child = pair.slave.spawn_command(builder).ok()?;
-        let killer = Mutex::new(child.clone_killer());
         let (tx_r, rx_r) = channel::<Msg>();
         let (tx_w, rx_w) = channel::<Vec<u8>>();
         let master = Arc::new(Mutex::new(pair.master));
         let mut reader = master.lock().unwrap().try_clone_reader().ok()?;
         let mut writer = master.lock().unwrap().take_writer().ok()?;
-        let pty = Arc::new(Pty {
-            rx: Mutex::new(rx_r),
-            done: AtomicBool::new(false),
-            tx_w,
-            _slave: Mutex::new(pair.slave),
-            master,
-            killer,
-            exited: AtomicBool::new(false),
-            pending: Mutex::new(Vec::new()),
-            closed: AtomicBool::new(false),
-        });
-        // The wait thread holds the PTY (and so its master and slave) until
-        // the program has ended, as rust-pty's does.
-        {
-            let tx = tx_r.clone();
-            let held = pty.clone();
-            thread::spawn(move || {
-                let _ = child.wait();
-                let _ = tx.send(Msg::End);
-                drop(held);
-            });
-        }
-        thread::spawn(move || {
+        // The threads come first, so that none is left to fail once the
+        // program runs (rust-pty starts them after it, and a thread it
+        // cannot have ends the process). Each ends where nothing is left to
+        // do: the reader at the end of the PTY (no slave left open), the
+        // writer when the PTY is dropped, the waiter when no program came.
+        let reader_tx = tx_r.clone();
+        thread("pty reader", move || {
             let mut buf = vec![0; 8192];
             loop {
                 match reader.read(&mut buf) {
                     Ok(0) => break,
                     Ok(n) => {
-                        let _ = tx_r.send(Msg::Data(buf[..n].to_vec()));
+                        let _ = reader_tx.send(Msg::Data(buf[..n].to_vec()));
                     }
                     Err(ref e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
                     Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => {
@@ -184,9 +166,9 @@ impl Pty {
                     Err(_) => break,
                 }
             }
-            let _ = tx_r.send(Msg::End);
-        });
-        thread::spawn(move || {
+            let _ = reader_tx.send(Msg::End);
+        })?;
+        thread("pty writer", move || {
             while let Ok(data) = rx_w.recv() {
                 let mut buf = &data[..];
                 while !buf.is_empty() {
@@ -199,7 +181,31 @@ impl Pty {
                 }
                 let _ = writer.flush();
             }
+        })?;
+        // The wait thread holds the PTY (and so its master and slave) until
+        // the program has ended, as rust-pty's does.
+        let (tx_child, rx_child) = channel::<(Box<dyn portable_pty::Child + Send + Sync>, Arc<Pty>)>();
+        thread("pty waiter", move || {
+            if let Ok((mut child, held)) = rx_child.recv() {
+                let _ = child.wait();
+                let _ = tx_r.send(Msg::End);
+                drop(held);
+            }
+        })?;
+        let child = pair.slave.spawn_command(builder).ok()?;
+        let killer = Mutex::new(child.clone_killer());
+        let pty = Arc::new(Pty {
+            rx: Mutex::new(rx_r),
+            done: AtomicBool::new(false),
+            tx_w,
+            _slave: Mutex::new(pair.slave),
+            master,
+            killer,
+            exited: AtomicBool::new(false),
+            pending: Mutex::new(Vec::new()),
+            closed: AtomicBool::new(false),
         });
+        tx_child.send((child, pty.clone())).ok()?;
         Some(pty)
     }
 
@@ -281,6 +287,10 @@ impl Pty {
     }
 
     /// `bun_pty_kill` then `bun_pty_close`, as Terminal.kill() calls them.
+    /// The caller drops its handle, as `bun_pty_close` takes the PTY out of
+    /// rust-pty's registry: once the program has ended (the wait thread
+    /// lets go of it then) the PTY is dropped, its master and slave closed,
+    /// and the reader and writer threads end.
     pub fn kill_and_close(&self) {
         if self.closed.load(Ordering::Relaxed) {
             return;
@@ -292,6 +302,12 @@ impl Pty {
         }
         self.closed.store(true, Ordering::Relaxed);
     }
+}
+
+/// A thread of the native side; None where the system gives no more
+/// (rust-pty's `thread::spawn` would panic there).
+fn thread(name: &str, f: impl FnOnce() + Send + 'static) -> Option<()> {
+    thread::Builder::new().name(name.into()).spawn(f).ok().map(|_| ())
 }
 
 /// JavaScript's ToInt32, as bun:ffi converts a number for an i32 argument.

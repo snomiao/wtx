@@ -42,7 +42,11 @@
 //!   from a host that may not see it.
 //! * A method with a body (not GET, HEAD or TRACE) whose Content-Length is
 //!   above 128 MiB gets `413 Request Entity Too Large` and the connection
-//!   closes, fetch never runs.
+//!   closes, fetch never runs. A body without a length (chunked) that fetch
+//!   reads is counted as it comes: the piece that would take it above 128
+//!   MiB is not passed on, `413 Payload Too Large` is written (bun's
+//!   `end_with_payload_too_large`), fetch's read of the body fails
+//!   ([`Event::TooLarge`]) and the connection closes.
 //! * In development (bun's default when NODE_ENV is not `production`),
 //!   `GET /bun:info` from a loopback peer naming a local host (`localhost`,
 //!   `*.localhost`, an IP address, the server's hostname) gets bun's
@@ -291,6 +295,12 @@ pub enum Event {
     /// this): `open` runs, then these bytes, which followed the request head
     /// in the same read, are its first frames.
     Upgraded(Vec<u8>),
+    /// The body of the request being answered later outgrew 128 MiB: the
+    /// 413 is written (the `Write` before this), and fetch's `await
+    /// req.json()` or `req.arrayBuffer()` rejects ("Request body exceeded
+    /// maxRequestBodySize"); whatever fetch answers then is not written.
+    /// The connection closes next.
+    TooLarge,
 }
 
 /// fetch's answer to the request it was given.
@@ -339,6 +349,8 @@ struct State {
     pending: bool,
     /// HTTP_CONNECTION_CLOSE: the connection closes after this response.
     connection_close: bool,
+    /// What fetch has had of the current request's body.
+    body_bytes: u64,
     current: Option<Current>,
     why: Option<Why>,
 }
@@ -614,6 +626,7 @@ impl Sink for State {
         }
         self.pending = true;
         self.current = None;
+        self.body_bytes = 0;
         self.connection_close = req.ancient || req.closes;
         let Ok(method) = std::str::from_utf8(req.method) else { return self.close() };
         if !METHODS.contains(&method) {
@@ -657,6 +670,14 @@ impl Sink for State {
             return Flow::Continue;
         }
         if !chunk.is_empty() {
+            // RequestContext's buffering: more than maxRequestBodySize fails
+            // the body (only a body without a length gets here so large).
+            if self.body_bytes.saturating_add(chunk.len() as u64) > MAX_REQUEST_BODY_SIZE {
+                self.end_without_body_closing(b"HTTP/1.1 413 Payload Too Large\r\n".to_vec());
+                self.events.push(Event::TooLarge);
+                return self.close();
+            }
+            self.body_bytes += chunk.len() as u64;
             self.events.push(Event::Body(chunk.to_vec()));
         }
         if fin {
@@ -689,6 +710,7 @@ impl Conn {
                 events: Vec::new(),
                 pending: false,
                 connection_close: false,
+                body_bytes: 0,
                 current: None,
                 why: None,
             },
@@ -911,6 +933,39 @@ mod tests {
         assert!(conn.answer(Answer::Later).is_empty());
         assert_eq!(conn.feed(b"GET /b HTTP/1.1\r\nHost: x\r\n\r\n"), vec![Event::Close]);
         assert!(conn.answer(Answer::Response(Response::text(200, "late"))).is_empty());
+    }
+
+    #[test]
+    fn a_body_without_a_length_above_128_mib_gets_bun_s_413() {
+        let mut conn = Conn::new();
+        let events = conn.feed(b"POST /sessions/k HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n");
+        request(&events);
+        assert!(conn.answer(Answer::Later).is_empty());
+        let mib = 1usize << 20;
+        let piece = [format!("{mib:x}\r\n").into_bytes(), vec![b'x'; mib], b"\r\n".to_vec()].concat();
+        let mut read = 0u64;
+        for i in 0..128 {
+            for event in conn.feed(&piece) {
+                match event {
+                    Event::Body(bytes) => read += bytes.len() as u64,
+                    other => panic!("MiB {i}: {other:?}"),
+                }
+            }
+        }
+        // 128 MiB is not above.
+        assert_eq!(read, MAX_REQUEST_BODY_SIZE);
+        assert_eq!(conn.feed(&piece), vec![Event::Write(ERROR_413.to_vec()), Event::TooLarge, Event::Close]);
+        assert!(conn.is_closed());
+        assert!(conn.feed(&piece).is_empty());
+        // After `Connection: close`, no second Connection header.
+        let mut conn = Conn::new();
+        let events = conn.feed(b"POST /i HTTP/1.1\r\nHost: x\r\nConnection: close\r\nTransfer-Encoding: chunked\r\n\r\n");
+        request(&events);
+        assert!(conn.answer(Answer::Later).is_empty());
+        for _ in 0..128 {
+            conn.feed(&piece);
+        }
+        assert_eq!(conn.feed(&piece), vec![Event::Write(b"HTTP/1.1 413 Payload Too Large\r\n\r\n".to_vec()), Event::TooLarge, Event::Close]);
     }
 
     #[test]

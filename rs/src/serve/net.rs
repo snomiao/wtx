@@ -5,7 +5,15 @@
 //!
 //! Writes are made at once where the socket takes them, as uWS makes them:
 //! what it does not take waits for a writer task (`ws.send` then says -1),
-//! and a WebSocket with more than 16 MiB waiting drops what is sent to it.
+//! and a WebSocket with more than 16 MiB waiting drops what is sent to it
+//! (and answers no ping). An HTTP request read while the response before it
+//! still waits to be written closes the connection at once, what waits
+//! dropped: uWS keeps no queue behind a response (HttpContext.h: a request
+//! while HTTP_RESPONSE_PENDING closes the socket; a response's body,
+//! written with `tryEnd`, is pending until the socket has taken it). So a
+//! client that sends and never reads holds one response at most.
+//!
+//! Reads go through one buffer for all connections, kept by the thread.
 
 use super::{with_core, Shared};
 use crate::api::{self, Frame, Head, Outcome};
@@ -31,6 +39,9 @@ pub(crate) struct Client {
     wake: tokio::sync::Notify,
     /// The socket is gone.
     gone: Cell<bool>,
+    /// Closed at once (uWS's `close()`): no FIN after what waited, which is
+    /// dropped.
+    aborted: Cell<bool>,
     /// End the socket (its FIN) once what waits is written.
     ending: Cell<bool>,
     socket: RefCell<Option<ws::Socket>>,
@@ -51,6 +62,7 @@ impl Client {
             out: RefCell::new(Vec::new()),
             wake: tokio::sync::Notify::new(),
             gone: Cell::new(false),
+            aborted: Cell::new(false),
             ending: Cell::new(false),
             socket: RefCell::new(None),
             close_handled: Cell::new(false),
@@ -92,6 +104,19 @@ impl Client {
     /// The FIN, once what waits is written.
     fn end(&self) {
         self.ending.set(true);
+        self.wake.notify_one();
+    }
+
+    /// Whether written bytes wait for the socket to take them.
+    fn backed_up(&self) -> bool {
+        !self.out.borrow().is_empty()
+    }
+
+    /// `us_socket_close`: the socket closes now, what waits is dropped.
+    fn abort(&self) {
+        self.aborted.set(true);
+        self.gone.set(true);
+        self.out.borrow_mut().clear();
         self.wake.notify_one();
     }
 
@@ -137,6 +162,9 @@ impl Client {
 async fn writer(client: Rc<Client>) {
     loop {
         if client.out.borrow().is_empty() {
+            if client.aborted.get() {
+                return;
+            }
             if client.ending.get() || client.gone.get() {
                 // SAFETY: the descriptor is the stream's, open while it lives.
                 unsafe { libc::shutdown(client.stream.as_raw_fd(), libc::SHUT_WR) };
@@ -163,14 +191,20 @@ async fn writer(client: Rc<Client>) {
 
 /// What a read came to.
 enum Read {
-    Data(usize),
+    Data(Vec<u8>),
     /// The peer's FIN, or an error.
     End,
     /// Nothing within the time given.
     Idle,
 }
 
-async fn read(stream: &TcpStream, buf: &mut [u8], idle: Option<Duration>) -> Read {
+thread_local! {
+    /// The buffer every connection reads into (uSockets' receive buffer is
+    /// one per loop too).
+    static READ_BUFFER: RefCell<Vec<u8>> = RefCell::new(vec![0u8; 64 * 1024]);
+}
+
+async fn read(stream: &TcpStream, idle: Option<Duration>) -> Read {
     loop {
         let ready = match idle {
             Some(idle) => match tokio::time::timeout(idle, stream.readable()).await {
@@ -182,11 +216,17 @@ async fn read(stream: &TcpStream, buf: &mut [u8], idle: Option<Duration>) -> Rea
         if ready.is_err() {
             return Read::End;
         }
-        match stream.try_read(buf) {
-            Ok(0) => return Read::End,
-            Ok(n) => return Read::Data(n),
-            Err(e) if e.kind() == ErrorKind::WouldBlock => continue,
-            Err(_) => return Read::End,
+        let read = READ_BUFFER.with(|buf| {
+            let mut buf = buf.borrow_mut();
+            match stream.try_read(&mut buf) {
+                Ok(0) => Some(Read::End),
+                Ok(n) => Some(Read::Data(buf[..n].to_vec())),
+                Err(e) if e.kind() == ErrorKind::WouldBlock => None,
+                Err(_) => Some(Read::End),
+            }
+        });
+        if let Some(read) = read {
+            return read;
         }
     }
 }
@@ -264,10 +304,9 @@ pub(crate) async fn connection(shared: Shared, stream: TcpStream, peer: SocketAd
     let ip = peer.ip().to_string();
     let mut conn =
         http::Conn::with_config(http::Config { development: true, hostname: Some(host), peer_is_loopback: peer.ip().is_loopback(), bun_info: bun_info(), development_error_page: String::new(), unsigned_char: crate::wire::parser::UNSIGNED_CHAR });
-    let mut buf = vec![0u8; 64 * 1024];
     let mut events: VecDeque<http::Event> = VecDeque::new();
     let mut waiting: Option<Waiting> = None;
-    let mut upgrade_id: Option<usize> = None;
+    let mut upgrade_id = Upgrading { shared: shared.clone(), id: None };
     let mut later: Option<tokio::sync::oneshot::Receiver<Response>> = None;
     loop {
         while let Some(event) = events.pop_front() {
@@ -280,6 +319,10 @@ pub(crate) async fn connection(shared: Shared, stream: TcpStream, peer: SocketAd
                     return;
                 }
                 http::Event::Request(head) => {
+                    if client.backed_up() {
+                        client.abort();
+                        return;
+                    }
                     let req = api::Request {
                         method: head.method.clone(),
                         pathname: head.pathname.clone(),
@@ -292,7 +335,7 @@ pub(crate) async fn connection(shared: Shared, stream: TcpStream, peer: SocketAd
                     };
                     let answer = match with_core(&shared, |server, world| server.fetch_head(world, &req)) {
                         Head::Done(Outcome::Upgrade { client: id }) => {
-                            upgrade_id = Some(id);
+                            upgrade_id.set(id);
                             http::Answer::UpgradeOr(Response::text(426, "WebSocket upgrade expected"))
                         }
                         Head::Done(outcome) if off_thread(&outcome) => {
@@ -321,6 +364,11 @@ pub(crate) async fn connection(shared: Shared, stream: TcpStream, peer: SocketAd
                         body.extend_from_slice(&bytes);
                     }
                 }
+                http::Event::TooLarge => {
+                    if let Some(Waiting::Body { pending, .. }) = waiting.take() {
+                        with_core(&shared, |server, world| server.body_failed(world, &pending));
+                    }
+                }
                 http::Event::End => match waiting.take() {
                     Some(Waiting::Body { pending, body }) => {
                         let outcome = with_core(&shared, |server, world| server.fetch_body(world, &pending, &body));
@@ -340,7 +388,7 @@ pub(crate) async fn connection(shared: Shared, stream: TcpStream, peer: SocketAd
                     None => {}
                 },
                 http::Event::Upgraded(rest) => {
-                    let id = upgrade_id.take().expect("an upgraded request");
+                    let id = upgrade_id.id.take().expect("an upgraded request");
                     websocket(shared, client, stream, id, rest).await;
                     return;
                 }
@@ -351,17 +399,17 @@ pub(crate) async fn connection(shared: Shared, stream: TcpStream, peer: SocketAd
         let answered = match later.as_mut() {
             Some(receiver) => tokio::select! {
                 answer = receiver => Some(answer.unwrap_or_else(|_| respond(Outcome::Unported("the work was lost")))),
-                read = read(&stream, &mut buf, None) => {
+                read = read(&stream, None) => {
                     conn.set_date(&super::date_now());
-                    events.extend(match read { Read::Data(n) => conn.feed(&buf[..n]), _ => conn.end() });
+                    events.extend(match read { Read::Data(bytes) => conn.feed(&bytes), _ => conn.end() });
                     None
                 }
             },
             None => {
-                let read = read(&stream, &mut buf, Some(HTTP_IDLE)).await;
+                let read = read(&stream, Some(HTTP_IDLE)).await;
                 conn.set_date(&super::date_now());
                 events.extend(match read {
-                    Read::Data(n) => conn.feed(&buf[..n]),
+                    Read::Data(bytes) => conn.feed(&bytes),
                     Read::End | Read::Idle => conn.end(),
                 });
                 None
@@ -401,22 +449,36 @@ fn could_not_run_git() -> Outcome {
     Outcome::Response { status: 500, content_type: "text/plain;charset=utf-8", body: b"could not run git".to_vec() }
 }
 
-/// The response of an outcome, worked out on a thread of its own.
+/// The response of an outcome, worked out on a thread of its own (here,
+/// where the system gives no more threads).
 fn work(shared: &Shared, outcome: Outcome) -> tokio::sync::oneshot::Receiver<Response> {
     let (tx, rx) = tokio::sync::oneshot::channel();
-    let send = move |response: Response| {
-        let _ = tx.send(response);
-    };
-    match outcome {
+    let job: Box<dyn FnOnce() -> Response + Send> = match outcome {
         Outcome::Git { cwd } => {
             let env = {
                 let core = shared.borrow();
                 server::scrub_secrets(core.world.env_list_ref(), false)
             };
-            std::thread::spawn(move || send(respond(run_git(&cwd, &env))));
+            Box::new(move || respond(run_git(&cwd, &env)))
         }
-        outcome => {
-            std::thread::spawn(move || send(respond(outcome)));
+        outcome => Box::new(move || respond(outcome)),
+    };
+    // The job comes back where the thread cannot be had.
+    let (give, take) = std::sync::mpsc::channel::<Box<dyn FnOnce() -> Response + Send>>();
+    let started = std::thread::Builder::new().spawn(move || {
+        if let Ok(job) = take.recv() {
+            let _ = tx.send(job());
+        }
+    });
+    match started {
+        Ok(_) => {
+            let _ = give.send(job);
+        }
+        Err(_) => {
+            // The thread was never made: its closure, and so `tx`, is gone.
+            let (tx, rx) = tokio::sync::oneshot::channel();
+            let _ = tx.send(job());
+            return rx;
         }
     }
     rx
@@ -452,7 +514,6 @@ async fn websocket(shared: Shared, client: Rc<Client>, stream: Rc<TcpStream>, id
     with_core(&shared, |server, world| {
         let _ = server.ws_open(world, id);
     });
-    let mut buf = vec![0u8; 64 * 1024];
     let mut events: VecDeque<ws::WsEvent> = feed(&client, &rest);
     loop {
         while let Some(event) = events.pop_front() {
@@ -481,8 +542,8 @@ async fn websocket(shared: Shared, client: Rc<Client>, stream: Rc<TcpStream>, id
             }
         }
         let idle = client.socket.borrow().as_ref().and_then(ws::Socket::timeout_secs).map(|s| Duration::from_secs(u64::from(s)));
-        let more = match read(&stream, &mut buf, idle).await {
-            Read::Data(n) => feed(&client, &buf[..n]),
+        let more = match read(&stream, idle).await {
+            Read::Data(bytes) => feed(&client, &bytes),
             Read::End => client.socket.borrow_mut().as_mut().map(ws::Socket::end).unwrap_or_default().into(),
             Read::Idle => client.socket.borrow_mut().as_mut().map(ws::Socket::on_timeout).unwrap_or_default().into(),
         };
@@ -491,7 +552,42 @@ async fn websocket(shared: Shared, client: Rc<Client>, stream: Rc<TcpStream>, id
 }
 
 fn feed(client: &Client, bytes: &[u8]) -> VecDeque<ws::WsEvent> {
-    client.socket.borrow_mut().as_mut().map(|socket| socket.feed(bytes)).unwrap_or_default().into()
+    let buffered = client.out.borrow().len();
+    client
+        .socket
+        .borrow_mut()
+        .as_mut()
+        .map(|socket| {
+            socket.set_buffered(buffered);
+            socket.feed(bytes)
+        })
+        .unwrap_or_default()
+        .into()
+}
+
+/// The client `fetch` made for a WebSocket handshake, until the connection
+/// is one: let go of if it never becomes one.
+struct Upgrading {
+    shared: Shared,
+    id: Option<usize>,
+}
+
+impl Upgrading {
+    fn set(&mut self, id: usize) {
+        if let Some(old) = self.id.replace(id) {
+            self.shared.borrow_mut().server.drop_client(old);
+        }
+    }
+}
+
+impl Drop for Upgrading {
+    fn drop(&mut self) {
+        if let Some(id) = self.id.take() {
+            if let Ok(mut core) = self.shared.try_borrow_mut() {
+                core.server.drop_client(id);
+            }
+        }
+    }
 }
 
 /// The close handler, once.

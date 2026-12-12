@@ -68,6 +68,9 @@
 pub const MAX_PAYLOAD_LENGTH: u64 = 16 * 1024 * 1024;
 /// `backpressureLimit`: above this much unsent, `send` drops the message.
 pub const MAX_BACKPRESSURE: usize = 16 * 1024 * 1024;
+/// Above this much unsent, a ping gets no pong (uWS's `sendAutomaticPong`:
+/// a peer that pings and never reads would otherwise fill memory).
+pub const MAX_PONG_BACKPRESSURE: usize = 16 * 1024 * 1024;
 /// The longest close reason sent.
 pub const MAX_CLOSE_REASON: usize = 123;
 /// The idle timeout, then the ping (and close) timeout, in seconds.
@@ -242,6 +245,9 @@ pub struct Socket {
     events: Vec<WsEvent>,
     /// A message was given out (or the connection broke): stop this read.
     stop: bool,
+    /// What waits to be written on the socket, as the caller last said,
+    /// and the pongs given out since.
+    buffered: usize,
 }
 
 impl Default for Socket {
@@ -272,7 +278,14 @@ impl Socket {
             timer: Some(IDLE_TIMEOUT.0),
             events: Vec::new(),
             stop: false,
+            buffered: 0,
         }
+    }
+
+    /// How much waits to be written on the socket (before a `feed`: what
+    /// a ping is answered with depends on it).
+    pub fn set_buffered(&mut self, bytes: usize) {
+        self.buffered = bytes;
     }
 
     /// Whether bun's `ws.readyState` is CLOSED (3): `close` ran.
@@ -496,8 +509,10 @@ impl Socket {
                 true
             }
             PING => {
-                if !self.close_frame_sent {
-                    self.events.push(WsEvent::Write(frame(PONG, &control)));
+                if !self.close_frame_sent && self.buffered <= MAX_PONG_BACKPRESSURE {
+                    let pong = frame(PONG, &control);
+                    self.buffered += pong.len();
+                    self.events.push(WsEvent::Write(pong));
                 }
                 self.events.push(WsEvent::Ping(control));
                 false
@@ -686,6 +701,22 @@ mod tests {
         assert_eq!(close_frame(1000, ""), b"\x88\x02\x03\xe8");
         assert_eq!(close_frame(1005, "x"), b"\x88\x00");
         assert_eq!(truncate_reason(&format!("{}é", "a".repeat(122))), "a".repeat(122));
+    }
+
+    #[test]
+    fn no_pong_above_16_mib_waiting() {
+        let pings = [masked(PING, b"p", true), masked(PING, b"q", true)].concat();
+        let pongs = |events: &[WsEvent]| events.iter().filter(|e| matches!(e, WsEvent::Write(_))).count();
+        let mut s = Socket::new();
+        s.set_buffered(MAX_PONG_BACKPRESSURE - 2);
+        // 16 MiB is not above: answered; the pong itself takes it above.
+        let events = s.feed(&pings);
+        assert_eq!(pongs(&events), 1);
+        assert_eq!(events.iter().filter(|e| matches!(e, WsEvent::Ping(_))).count(), 2);
+        s.set_buffered(0);
+        assert_eq!(pongs(&s.feed(&pings)), 2);
+        s.set_buffered(MAX_PONG_BACKPRESSURE + 1);
+        assert_eq!(pongs(&s.feed(&pings)), 0);
     }
 
     #[test]
