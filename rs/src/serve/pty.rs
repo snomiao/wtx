@@ -26,7 +26,7 @@
 //! give, through the arguments' types here.
 
 use portable_pty::{native_pty_system, ChildKiller, CommandBuilder, MasterPty, PtySize, SlavePty};
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::ffi::OsString;
 use std::io::{Read as _, Write as _};
 use std::path::PathBuf;
@@ -61,7 +61,7 @@ pub struct Pty {
     master: Arc<Mutex<Box<dyn MasterPty + Send>>>,
     killer: Mutex<Box<dyn ChildKiller + Send + Sync>>,
     exited: AtomicBool,
-    pending: Mutex<Vec<u8>>,
+    pending: Mutex<VecDeque<u8>>,
     /// `bun_pty_close`: the handle is gone from the registry, and every
     /// call on it fails.
     closed: AtomicBool,
@@ -202,7 +202,7 @@ impl Pty {
             master,
             killer,
             exited: AtomicBool::new(false),
-            pending: Mutex::new(Vec::new()),
+            pending: Mutex::new(VecDeque::new()),
             closed: AtomicBool::new(false),
         });
         tx_child.send((child, pty.clone())).ok()?;
@@ -249,14 +249,21 @@ impl Pty {
             let mut pending = self.pending.lock().unwrap();
             if !pending.is_empty() {
                 let n = pending.len().min(MAX);
-                return Read::Data(pending.drain(..n).collect());
+                let data = pending.drain(..n).collect();
+                if pending.is_empty() {
+                    // What a burst of output left here goes back, rather
+                    // than stay with the session (many MiB, after a
+                    // program that printed fast).
+                    *pending = VecDeque::new();
+                }
+                return Read::Data(data);
             }
         }
         match self.collect() {
             Some(Msg::Data(d)) if !d.is_empty() => {
                 let n = d.len().min(MAX);
                 if d.len() > n {
-                    self.pending.lock().unwrap().extend_from_slice(&d[n..]);
+                    self.pending.lock().unwrap().extend(&d[n..]);
                 }
                 Read::Data(d[..n].to_vec())
             }

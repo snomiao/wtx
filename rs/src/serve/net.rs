@@ -142,7 +142,7 @@ impl Client {
     fn abort(&self) {
         self.aborted.set(true);
         self.gone.set(true);
-        self.out.borrow_mut().clear();
+        *self.out.borrow_mut() = Vec::new();
         self.wake.notify_one();
     }
 
@@ -227,7 +227,14 @@ async fn writer(client: Rc<Client>) {
         let result = client.stream.try_write(&client.out.borrow());
         match result {
             Ok(n) => {
-                client.out.borrow_mut().drain(..n);
+                let mut out = client.out.borrow_mut();
+                out.drain(..n);
+                if out.is_empty() {
+                    // All written: the buffer goes, as uWS's BackPressure
+                    // lets go of its allocation once drained.
+                    *out = Vec::new();
+                }
+                drop(out);
                 if n > 0 {
                     client.active_at.set(Instant::now());
                 }
@@ -237,7 +244,7 @@ async fn writer(client: Rc<Client>) {
         }
     }
     client.gone.set(true);
-    client.out.borrow_mut().clear();
+    *client.out.borrow_mut() = Vec::new();
 }
 
 /// Waits until `deadline`, or for ever.
