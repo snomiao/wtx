@@ -110,7 +110,7 @@ bun rs/parity/record.ts --check || exit 1
 case $platform in
   linux* | darwin*)
     bun rs/parity/wire.ts --check --diff || exit 1
-    bun rs/parity/render.ts --check || exit 1
+    bun rs/parity/render.ts --check --diff || exit 1
     ;;
 esac
 

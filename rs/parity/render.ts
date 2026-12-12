@@ -46,8 +46,13 @@ import { join, resolve } from "node:path";
 const root = resolve(import.meta.dir, "../..");
 const file = join(root, "rs/src/testdata/render.json");
 const check = process.argv.includes("--check");
-/** How long a case run in a process of its own may take before it is a hang. */
-const HANG_MS = 3000;
+/**
+ * How long a case run in a process of its own may take before it is a hang.
+ * Those that end take up to about 1 s on a fast machine; a hang never ends.
+ * The limit was 3 s, which a slower runner (GitHub's Intel macOS) came near:
+ * the summary line says how near each run comes, in time and in memory.
+ */
+const HANG_MS = 10000;
 
 const work = mkdtempSync(join(tmpdir(), "wtx-render-"));
 process.on("exit", () => rmSync(work, { recursive: true, force: true }));
@@ -101,6 +106,8 @@ answer([threw === undefined ? "xterm" : "throw", text.toWellFormed()]);
 `,
 );
 const RSS_LIMIT = 400e6;
+/** The slowest case in a process of its own that ended, and the most memory one held. */
+const margins = { slowest: 0, largest: 0 };
 /** A process's resident memory: from /proc, else ps, else 0 (time alone). */
 function rss(pid: number): number {
   try {
@@ -146,8 +153,11 @@ async function inChild(bytes: Uint8Array, cols: number, rows: number, tail: numb
   child.stdin.end();
   const begun = Date.now();
   let killed = false;
+  let held = 0;
   const watch = setInterval(() => {
-    if (Date.now() - begun > HANG_MS || rss(child.pid) > RSS_LIMIT) {
+    const now = rss(child.pid);
+    held = Math.max(held, now);
+    if (Date.now() - begun > HANG_MS || now > RSS_LIMIT) {
       killed = true;
       child.kill(9);
     }
@@ -155,6 +165,8 @@ async function inChild(bytes: Uint8Array, cols: number, rows: number, tail: numb
   const [out, code] = await Promise.all([new Response(child.stdout).text(), child.exited]);
   clearInterval(watch);
   if (killed) return ["hang", null];
+  margins.slowest = Math.max(margins.slowest, Date.now() - begun);
+  margins.largest = Math.max(margins.largest, held);
   if (code !== 0) throw new Error(`rs/parity/render.ts: a case's process exited with ${code}`);
   return JSON.parse(out);
 }
@@ -589,14 +601,23 @@ for (let n = 0; n < 500; n++) {
 
 // ── record ──────────────────────────────────────────────────────────────────
 
+// The cases that may never end go first, each in a process of its own, four
+// at a time, while this process does nothing but watch them: a render here
+// holds this thread for up to a second on a fast machine (several on a slow
+// one), and a process that ended meanwhile would be noticed only after it,
+// with more than HANG_MS gone (a case that ends in 1 s recorded as a hang).
+// The cases run here follow. Each fills its own slot, so the order of
+// running changes nothing in the recording.
 const running = new Set<Promise<void>>();
 const slots: (string | null)[] = new Array(cases.length).fill(null);
-for (let i = 0; i < cases.length; i++) {
+const inAChild = (c: (typeof cases)[number]) => (Number.isFinite(c.rows) && !Number.isInteger(c.rows)) || (Number.isFinite(c.cols) && !Number.isInteger(c.cols));
+const order = [...cases.keys()].sort((a, b) => Number(inAChild(cases[b])) - Number(inAChild(cases[a])));
+for (const i of order) {
   const c = cases[i];
   const record = ([kind, text]: [Kind, string | null]) => {
     slots[i] = JSON.stringify([c.data, bits(c.cols), bits(c.rows), bits(c.tail), bits(c.offset), kind, text === null ? null : text.toWellFormed(), `${c.label} (${shown(c.cols)}x${shown(c.rows)}, tail ${shown(c.tail)}, offset ${shown(c.offset)})`]);
   };
-  if ((Number.isFinite(c.rows) && !Number.isInteger(c.rows)) || (Number.isFinite(c.cols) && !Number.isInteger(c.cols))) {
+  if (inAChild(c)) {
     // At most four at a time.
     while (running.size >= 4) await Promise.race(running);
     const p: Promise<void> = inChild(c.bytes, c.cols, c.rows, c.tail, c.offset).then((res) => {
@@ -605,6 +626,8 @@ for (let i = 0; i < cases.length; i++) {
     });
     running.add(p);
   } else {
+    // The first case run here: every process of its own has ended.
+    await Promise.all(running);
     record(await inProcess(c.bytes, c.cols, c.rows, c.tail, c.offset));
   }
 }
@@ -617,10 +640,25 @@ for (const s of slots) {
   const kind = JSON.parse(s!)[5];
   counts[kind] = (counts[kind] ?? 0) + 1;
 }
-const summary = `${cases.length} cases (${Object.entries(counts).map(([k, n]) => `${n} ${k}`).join(", ")}), ${(text.length / 1e6).toFixed(2)} MB`;
+const summary = `${cases.length} cases (${Object.entries(counts).map(([k, n]) => `${n} ${k}`).join(", ")}), ${(text.length / 1e6).toFixed(2)} MB; of those in a process of their own, the slowest that ended took ${margins.slowest} ms and the largest held ${Math.round(margins.largest / 1e6)} MB (a hang: ${HANG_MS} ms or ${RSS_LIMIT / 1e6} MB)`;
 if (check) {
   if (!existsSync(file) || readFileSync(file, "utf8") !== text) {
-    console.error(`rs/src/testdata/render.json is not what this bun (${Bun.version}) records; run \`bun rs/parity/render.ts\``);
+    console.error(`rs/src/testdata/render.json is not what this bun (${Bun.version}) records: ${summary}; run \`bun rs/parity/render.ts\``);
+    // --diff: each case that differs, by its index and label, with how it
+    // ended there and here; at most 40 shown.
+    if (process.argv.includes("--diff") && existsSync(file)) {
+      const was: unknown[][] = JSON.parse(readFileSync(file, "utf8")).cases;
+      const now = slots.map((s) => JSON.parse(s!) as unknown[]);
+      let differ = 0;
+      for (let i = 0; i < Math.max(was.length, now.length); i++) {
+        if (JSON.stringify(was[i]) === JSON.stringify(now[i])) continue;
+        if (differ++ < 40) {
+          const text = (c: unknown[] | undefined) => (c ? `${c[5]} ${JSON.stringify(c[6])?.slice(0, 200)}` : "(none)");
+          console.error(`  case ${i} ${JSON.stringify((now[i] ?? was[i])?.[7])}:\n    was ${text(was[i])}\n    now ${text(now[i])}`);
+        }
+      }
+      console.error(`  ${differ} of ${now.length} cases differ`);
+    }
     process.exit(1);
   }
   console.error(`rs/src/testdata/render.json is what bun ${Bun.version} records: ${summary}`);
