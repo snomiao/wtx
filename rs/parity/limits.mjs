@@ -38,10 +38,11 @@
 //                  answers once they are gone
 //   unread answers 20 clients that ask for a listing of 12 MB and read
 //                  none of it, staying connected (10 of them with
-//                  Connection: close): within 40 s each is closed (uWS's
-//                  timeout, 10 s without the socket taking any of it) and
-//                  what waited is let go; a client reading slowly, but
-//                  always some, gets all of it however long that takes
+//                  Connection: close): within 60 s each is closed (uWS's
+//                  timeout, 10 s without the socket taking any of it, once
+//                  the server has made all 20 listings) and what waited is
+//                  let go; a client reading slowly, but always some, gets
+//                  all of it however long that takes
 //   unread messages 10 WebSockets that read none of a session's 30 MB of
 //                  output: within 150 s (the ping at 104 s, the close 16 s
 //                  later) each is closed and what waited is let go (40 MiB
@@ -93,10 +94,16 @@ function stat(pid) {
   if (!amount) throw new Error(`top gave no footprint: ${JSON.stringify(top)}`);
   const rss = Number(amount) * { B: 1 / 1024, K: 1, M: 1024, G: 1024 * 1024 }[unit];
   const threads = ps("-M", "-p", String(pid)).trim().split("\n").length - 1;
-  const lsof = execFileSync("lsof", ["-n", "-P", "-p", String(pid), "-F", "f"], { encoding: "utf8" });
-  const fds = lsof.split("\n").filter((line) => /^f[0-9]+$/.test(line)).length;
+  const fds = descriptors(pid);
   const cpu = time.split(":").reduce((sum, part) => sum * 60 + Number(part), 0);
   return { rss: Number(rss) / 1024, resident: Number(resident) / 1024, threads, fds, cpu };
+}
+
+/** The process's open descriptors, alone: quicker than `stat` on macOS. */
+function descriptors(pid) {
+  if (process.platform === "linux") return fs.readdirSync(`/proc/${pid}/fd`).length;
+  const lsof = execFileSync("lsof", ["-n", "-P", "-p", String(pid), "-F", "f"], { encoding: "utf8" });
+  return lsof.split("\n").filter((line) => /^f[0-9]+$/.test(line)).length;
 }
 
 async function freePort() {
@@ -404,12 +411,12 @@ function resident(base, now) {
 /** Waits up to `ms` for the server's descriptors to come down to `fds`. */
 async function released(server, fds, ms) {
   const started = Date.now();
-  let now = server.stat();
-  while (now.fds > fds && Date.now() - started < ms) {
+  let now = descriptors(server.pid);
+  while (now > fds && Date.now() - started < ms) {
     await sleep(500);
-    now = server.stat();
+    now = descriptors(server.pid);
   }
-  return { ...now, after: now.fds > fds ? null : (Date.now() - started) / 1000 };
+  return { after: now > fds ? null : (Date.now() - started) / 1000 };
 }
 
 checks["unread answers"] = async (server) => {
@@ -461,14 +468,14 @@ checks["unread answers"] = async (server) => {
   }
   await sleep(3000);
   const held = server.stat();
-  const end = await released(server, base.fds, 37000);
+  const end = await released(server, base.fds, 57000);
   await sleep(1000);
   const after = server.stat();
   for (const socket of sockets) socket.destroy();
   const mb = (bytes) => (bytes / 1e6).toFixed(1);
   const said =
     `20 clients reading none of ${mb(size)} MB: after 3 s +${held.fds - base.fds} descriptors and +${(held.rss - base.rss).toFixed(0)} MiB; ` +
-    `${end.after === null ? "still open after 40 s" : `all closed after ${(3 + end.after).toFixed(1)} s`}, then +${after.fds - base.fds} descriptors and +${(after.rss - base.rss).toFixed(1)} MiB${resident(base, after)}; ` +
+    `${end.after === null ? "still open after 60 s" : `all closed after ${(3 + end.after).toFixed(1)} s`}, then +${after.fds - base.fds} descriptors and +${(after.rss - base.rss).toFixed(1)} MiB${resident(base, after)}; ` +
     `a slow reader got ${mb(slow.body)} of ${mb(slow.length)} MB in ${(slow.ms / 1000).toFixed(1)} s`;
   const ok = end.after !== null && after.fds <= base.fds && after.rss - base.rss <= 16 && slow.body === size && slow.length === size;
   return ok ? { said } : { failed: said };
