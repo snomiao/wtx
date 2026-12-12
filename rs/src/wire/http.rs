@@ -968,6 +968,41 @@ mod tests {
         assert_eq!(conn.feed(&piece), vec![Event::Write(b"HTTP/1.1 413 Payload Too Large\r\n\r\n".to_vec()), Event::TooLarge, Event::Close]);
     }
 
+    /// The parity case's oversized head, however it is cut into reads: the
+    /// 431 and the close, once the head kept across reads reaches 16 KiB (or
+    /// a single read holds that much). Nothing waits for bytes that are not
+    /// coming.
+    #[test]
+    fn an_oversized_head_in_any_reads_is_a_431() {
+        let head = [&b"GET /sessions HTTP/1.1\r\nX-Big: "[..], &vec![b'b'; 20000], b"\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n"].concat();
+        let full = super::super::parser::MAX_FALLBACK_SIZE;
+        let closed = vec![Event::Write(ERROR_431.to_vec()), Event::Close];
+        let answer = |reads: &[&[u8]]| -> (usize, Vec<Event>) {
+            let mut conn = Conn::new();
+            for (i, read) in reads.iter().enumerate() {
+                let events = conn.feed(read);
+                if !events.is_empty() {
+                    return (i, events);
+                }
+            }
+            (reads.len(), Vec::new())
+        };
+        // Two reads, cut anywhere: the 431 comes with the read that makes 16 KiB.
+        let near = (full - 40..full + 40).chain(1..40).chain(head.len() - 40..head.len());
+        for cut in (1..head.len()).step_by(97).chain(near) {
+            let (at, events) = answer(&[&head[..cut], &head[cut..]]);
+            assert_eq!(events, closed, "cut at {cut}");
+            assert_eq!(at, usize::from(cut < full), "cut at {cut}");
+        }
+        // Many reads, of every size up to a few kilobytes.
+        for size in [1, 2, 7, 100, 1000, 1460, 4096, 8191, 8192, 16332] {
+            let reads: Vec<&[u8]> = head.chunks(size).collect();
+            let (at, events) = answer(&reads);
+            assert_eq!(events, closed, "reads of {size}");
+            assert_eq!(at, full.div_ceil(size) - 1, "reads of {size}");
+        }
+    }
+
     #[test]
     fn response_kinds() {
         let mut conn = Conn::new();

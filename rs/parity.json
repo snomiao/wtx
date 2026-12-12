@@ -361,6 +361,16 @@
    }
   },
   {
+   "name": "wire: an oversized head that comes in several segments",
+   "args": [],
+   "env": {
+    "PARITY_STEPS": "[{\"raw\":\"GET /sessions HTTP/1.1\\r\\nX-Big: {b*20000}\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n\",\"pieces\":[24],\"gap\":50},{\"raw\":\"GET /sessions HTTP/1.1\\r\\nX-Big: {b*20000}\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n\",\"pieces\":[8000,8000],\"gap\":50},{\"raw\":\"GET /sessions HTTP/1.1\\r\\nX-Big: {b*20000}\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n\",\"pieces\":[16383],\"gap\":50},{\"raw\":\"GET /sessions HTTP/1.1\\r\\nX-Big: {b*20000}\\r\\nHost: 127.0.0.1\\r\\nConnection: close\\r\\n\\r\\n\",\"pieces\":[1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000,1000],\"gap\":20},{\"http\":\"GET /sessions\"}]"
+   },
+   "handback": {
+    "win32": "the binary hands every invocation back to wtx.mjs here: the server runs natively only where every request is answered as wtx.mjs answers it (rs/src/serve)"
+   }
+  },
+  {
    "name": "wire: the request line and the Host header, as bun's URL parser takes them",
    "args": [],
    "env": {
