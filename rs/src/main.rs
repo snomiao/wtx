@@ -7,6 +7,12 @@
 
 mod js_fallback;
 
+/// On macOS, freed blocks of 1 MiB and more go back to the system at once,
+/// as they do on Linux (rs/src/serve/large.rs).
+#[cfg(all(feature = "serve", target_os = "macos"))]
+#[global_allocator]
+static ALLOCATOR: wtx::serve::LargeBlocks = wtx::serve::LargeBlocks;
+
 /// The package's JavaScript entry, relative to the package root.
 const JS_ENTRY: &str = "wtx.mjs";
 

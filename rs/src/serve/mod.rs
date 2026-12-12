@@ -24,6 +24,7 @@
 //! plainly; a temp directory where the zsh files cannot be written; and an
 //! address that cannot be bound.
 
+mod large;
 mod net;
 pub mod pty;
 
@@ -34,6 +35,8 @@ use std::collections::HashMap;
 use std::io::Write as _;
 use std::rc::Rc;
 use std::sync::Arc;
+
+pub use large::LargeBlocks;
 
 /// What [`plan`] found, for [`run`].
 pub struct Plan {
@@ -621,11 +624,11 @@ const ACCEPT_BACKOFF: std::time::Duration = std::time::Duration::from_millis(20)
 const SERVER_STACK: usize = 512 << 20;
 
 /// What a closed connection held goes back to the system, as it does from
-/// bun (mimalloc): musl and macOS map large blocks of their own and unmap
-/// them when freed, and so does glibc, until it frees one and raises its
-/// threshold to that size; from then on such blocks stay in its arenas
-/// (100 MiB and more, after a few clients that left large answers unread).
-/// A threshold set keeps it where it is.
+/// bun (mimalloc): musl maps large blocks of their own and unmaps them when
+/// freed, and so does glibc, until it frees one and raises its threshold to
+/// that size; from then on such blocks stay in its arenas (100 MiB and
+/// more, after a few clients that left large answers unread). A threshold
+/// set keeps it where it is. For macOS, see [`LargeBlocks`].
 fn give_back_large_blocks() {
     #[cfg(all(target_os = "linux", target_env = "gnu"))]
     // SAFETY: mallopt only sets a parameter of the allocator.
