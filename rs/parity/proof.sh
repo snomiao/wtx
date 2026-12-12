@@ -109,7 +109,7 @@ bun rs/parity/record.ts --check || exit 1
 # Bun.serve over TCP, on the systems where the binary is the server.
 case $platform in
   linux* | darwin*)
-    bun rs/parity/wire.ts --check || exit 1
+    bun rs/parity/wire.ts --check --diff || exit 1
     bun rs/parity/render.ts --check || exit 1
     ;;
 esac

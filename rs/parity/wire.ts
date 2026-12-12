@@ -841,14 +841,29 @@ async function record() {
   if (check) {
     if (!existsSync(file) || readFileSync(file, "utf8") !== text) {
       console.error(`rs/src/testdata/wire.json is not what this bun (${Bun.version}) records; run \`bun rs/parity/wire.ts\``);
+      // --diff: each entry that differs, by its section, index and name, from
+      // a little before the first character that differs; at most 40 shown.
       if (process.argv.includes("--diff") && existsSync(file)) {
         const old = JSON.parse(readFileSync(file, "utf8"));
+        if (old.bun !== fixture.bun) console.error(`  recorded with bun ${old.bun}, now ${fixture.bun}`);
+        let shown = 0;
         for (const key of ["http", "ws", "href", "requrl"]) {
           const a = old[key] ?? [];
           const b = (fixture as any)[key];
+          let differ = 0;
           for (let i = 0; i < Math.max(a.length, b.length); i++) {
-            if (JSON.stringify(a[i]) !== JSON.stringify(b[i])) console.error(key, i, JSON.stringify(a[i])?.slice(0, 600), "\n  now", JSON.stringify(b[i])?.slice(0, 600));
+            const was = JSON.stringify(a[i]) ?? "(none)";
+            const now = JSON.stringify(b[i]) ?? "(none)";
+            if (was === now) continue;
+            differ++;
+            if (shown++ >= 40) continue;
+            let at = 0;
+            while (at < was.length && at < now.length && was[at] === now[at]) at++;
+            const from = Math.max(0, at - 160);
+            const name = a[i]?.name ?? b[i]?.name;
+            console.error(`  ${key}[${i}]${typeof name === "string" ? ` ${JSON.stringify(name)}` : ""}, from character ${from}:\n    was ${was.slice(from, at + 400)}\n    now ${now.slice(from, at + 400)}`);
           }
+          console.error(`  ${key}: ${differ} of ${b.length} differ`);
         }
       }
       process.exit(1);
