@@ -238,6 +238,18 @@ add("wire: requests that never reach wtx (uWS's own answers)", [
   raw("GET /sessions HTTP/1.1\r\nHost: 127.0.0.1\r\n", { end: true }),
   LIST,
 ]);
+// The oversized head above, in segments. uWS keeps a head that is not yet
+// complete across reads, up to 16 KiB (MAX_FALLBACK_SIZE), and the read that
+// fills that is a 431. The last piece is the rest, in one write, so that the
+// server has nothing left unread when it closes.
+const BIG_HEAD = "GET /sessions HTTP/1.1\r\nX-Big: {b*20000}\r\n" + H;
+add("wire: an oversized head that comes in several segments", [
+  raw(BIG_HEAD, { pieces: [24], gap: 50 }),
+  raw(BIG_HEAD, { pieces: [8000, 8000], gap: 50 }),
+  raw(BIG_HEAD, { pieces: [16383], gap: 50 }),
+  raw(BIG_HEAD, { pieces: Array(16).fill(1000), gap: 20 }),
+  LIST,
+]);
 add("wire: the request line and the Host header, as bun's URL parser takes them", [
   raw("GET /sessions HTTP/1.0\r\n\r\n"),
   raw("GET /sessions HTTP/1.0\r\nHost: x\r\n\r\n"),

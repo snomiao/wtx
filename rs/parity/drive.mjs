@@ -65,7 +65,10 @@
 //   {"send": "a", "hex": "ff", "rawFrame": true}  these bytes as they are
 //   {"raw": "GET / HTTP/1.1\r\n\r\n", "end": true, "quiet": 500} or {"rawHex": "..."}
 //        bytes on a connection of their own; prints all that came back (the
-//        value of a Date header as <date>) and whether the server closed it
+//        value of a Date header as <date>) and whether the server closed it.
+//        With "pieces": [16000, 3000] and "gap": 50, the bytes go in pieces
+//        of those sizes (then the rest), each sent on its own (no Nagle),
+//        50 ms apart
 //   {"close": "a"}  closes the WebSocket from this side, and prints how the
 //        server answered
 //   {"wait": "<key>", "contains": "...", "timeout": 10000}
@@ -86,8 +89,9 @@
 // the port; in the server's variables too, and {SECRET} for a random key
 // made for this run (printed as <SECRET>). {[*3000} stands for 3000 "[",
 // {]*3000} for as many "]" (JSON nested deep, without a variable too long
-// for the system: Linux takes 128 KiB at most), and a run of more than 64
-// of either is printed so.
+// for the system: Linux takes 128 KiB at most, Windows 32 KiB), and a run
+// of more than 64 of either is printed so. {b*20000} stands for 20000 "b"
+// (any ASCII letter), printed in full.
 //
 // How the server is started, by variables of the case (none reaches it):
 //   PARITY_DIRECT=1     with this script's own stdin, stdout and stderr (a
@@ -195,7 +199,7 @@ const fill = (value) =>
         .replaceAll("<BUN>", bun)
         .replaceAll("{PORT}", String(port))
         .replaceAll("{SECRET}", secret)
-        .replace(/\{([[\]])\*([0-9]+)\}/g, (_, bracket, count) => bracket.repeat(Number(count)))
+        .replace(/\{([[\]A-Za-z])\*([0-9]+)\}/g, (_, byte, count) => byte.repeat(Number(count)))
     : Array.isArray(value)
       ? value.map(fill)
       : value && typeof value === "object"
@@ -371,14 +375,28 @@ const end = new Promise((resolve) => {
 });
 const stdoutText = () => Buffer.concat(logs.stdout).toString("utf8");
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+/** How long a raw step waits for the first byte of an answer, or the close. */
+const FIRST_ANSWER = 5000;
 
 async function until(test, timeout) {
   const deadline = Date.now() + timeout;
   while (Date.now() < deadline) {
-    if (test()) return true;
+    if (test() && (await settled(test))) return true;
     if (ended) return test();
     await pause(10);
   }
+  return test();
+}
+
+/**
+ * The test again, once what has come in for this process has been read. A
+ * test that counts silence ("nothing came for 500 ms") passes on its timer.
+ * After this process has been held up (a busy machine), its timers run
+ * before its input, and bytes the server sent in time would be missed. The
+ * check phase (setImmediate) comes after the poll for input.
+ */
+async function settled(test) {
+  await new Promise((resolve) => setImmediate(resolve));
   return test();
 }
 
@@ -482,15 +500,20 @@ async function http(step) {
 /**
  * Bytes as they are, on a connection of their own (`raw`, a string sent as
  * UTF-8, or `rawHex`): what came back until the server closed the connection
- * or had said nothing for `quiet` ms (500), printed as it came but for the
- * values of Date headers (<date>). With `"end": true` this side ends its
- * half of the connection once it has sent them.
+ * or had said nothing for `quiet` ms (500) after its last byte, printed as
+ * it came but for the values of Date headers (<date>). Until something has
+ * come back, it waits up to FIRST_ANSWER ms instead: a server, or this
+ * process, held up on a busy machine is not a server that does not answer.
+ * With `"end": true` this side ends its half of the connection once it has
+ * sent them; with `pieces` they go in pieces of those sizes, `gap` ms
+ * apart.
  */
 async function rawRequest(step) {
   const payload = step.rawHex !== undefined ? Buffer.from(step.rawHex, "hex") : Buffer.from(step.raw);
-  say(`> raw ${step.rawHex !== undefined ? `hex ${step.rawHex}` : JSON.stringify(step.raw)}${step.end ? " (then the end of this side)" : ""}`);
+  const pieces = step.pieces ? ` (in pieces of ${step.pieces.join(", ")} and the rest, ${step.gap ?? 0} ms apart)` : "";
+  say(`> raw ${step.rawHex !== undefined ? `hex ${step.rawHex}` : JSON.stringify(step.raw)}${pieces}${step.end ? " (then the end of this side)" : ""}`);
   const answer = await new Promise((resolve) => {
-    const socket = net.connect({ host: "127.0.0.1", port });
+    const socket = net.connect({ host: "127.0.0.1", port, noDelay: Boolean(step.pieces) });
     const chunks = [];
     let closed = false;
     let last = Date.now();
@@ -502,12 +525,23 @@ async function rawRequest(step) {
     socket.on("close", () => {
       closed = true;
     });
-    socket.write(payload, () => {
-      if (step.end) socket.end();
-    });
+    (async () => {
+      let at = 0;
+      const gone = () => closed || socket.destroyed || socket.writableEnded;
+      for (const size of step.pieces ?? []) {
+        if (gone()) return;
+        socket.write(payload.subarray(at, at + size));
+        at += size;
+        await pause(step.gap ?? 0);
+      }
+      if (gone()) return;
+      socket.write(payload.subarray(at), () => {
+        if (step.end) socket.end();
+      });
+    })();
     const quiet = step.quiet ?? 500;
     (async () => {
-      await until(() => closed || Date.now() - last >= quiet, 10000);
+      await until(() => closed || Date.now() - last >= (chunks.length ? quiet : Math.max(quiet, FIRST_ANSWER)), 10000);
       socket.destroy();
       resolve({ raw: Buffer.concat(chunks), closed });
     })();
