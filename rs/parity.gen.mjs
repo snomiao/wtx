@@ -20,8 +20,8 @@
 //
 // Who answers. The server is one process, and it cannot hand a request back
 // once it is listening: so the binary is the server only where it answers
-// every request as wtx.mjs and Bun.serve do (rs/src/serve, on Linux x64 and
-// macOS arm64: NATIVE below), and there only for an invocation whose start-up
+// every request as wtx.mjs and Bun.serve do (rs/src/serve, on Linux and macOS,
+// x64 and arm64: NATIVE below), and there only for an invocation whose start-up
 // it can follow exactly. Everything else it hands to wtx.mjs before it prints
 // or listens:
 // --help and --version, bun's own variables, .env files and bunfig.toml,
@@ -55,9 +55,9 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const OUT = path.join(HERE, "parity.json");
 const flags = new Set(process.argv.slice(2));
 
-// The systems where the binary is the server (rs/src/serve; on the
-// architectures a parity job runs on: Linux on x64, macOS on arm64; on the
-// others it hands back as on Windows): there a case is answered by it unless
+// The systems where the binary is the server (rs/src/serve; on x64 and
+// arm64, the architectures a parity job runs on; on others it hands back as
+// on Windows): there a case is answered by it unless
 // plan() in rs/src/serve/mod.rs hands it back, for the reason whyBack finds
 // in the case (or `o.back`, where the case's setup decides); everywhere else
 // every case is handed back.

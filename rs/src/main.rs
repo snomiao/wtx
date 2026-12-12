@@ -20,8 +20,8 @@ fn main() {
     // wtx is one long-running server and reads no arguments: every command
     // line starts it. Once it listens, a request can no longer be handed
     // back, so the binary only takes an invocation whose every request it
-    // answers exactly as src/server.ts and Bun.serve do: on Linux x64 and
-    // macOS arm64, where rs/parity.json proves it, and only for a start-up
+    // answers exactly as src/server.ts and Bun.serve do: on Linux and macOS,
+    // x64 and arm64, where rs/parity.json proves it, and only for a start-up
     // it can follow
     // (rs/src/serve/mod.rs, `plan`). Everything else goes to wtx.mjs.
     //
