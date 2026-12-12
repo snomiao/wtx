@@ -58,8 +58,10 @@ jobs:
       bins: wtx
       version: ${{ inputs.version }}
       npm-tag: ${{ inputs.npm_tag || 'latest' }}
-      # Proof that the binary behaves like wtx.mjs, on Linux x64, macOS arm64
-      # and Windows x64, each with the binary just built for it.
+      # Proof that the binary behaves like wtx.mjs, on Linux x64 and arm64,
+      # macOS arm64 and x64, and Windows x64, each with the binary just built
+      # for it: the binary is the server on each of them but Windows, so
+      # each is proven where it runs.
       # rs/parity/proof.sh checks that rs/parity.json is what
       # rs/parity.gen.mjs writes and rs/src/testdata what rs/parity/record.ts
       # records from this bun, then runs side by side
@@ -67,8 +69,8 @@ jobs:
       #   and the binary in turn, on 127.0.0.1 and a free port, drives it
       #   over HTTP and WebSocket with sessions that run bun or a fake shell,
       #   and compares everything it answered and logged; then the binary
-      #   against a stand-in package: every case must reach the JavaScript,
-      #   since the binary hands the whole server back on every system;
+      #   against a stand-in package: exactly the cases marked "handback"
+      #   for this system must reach the JavaScript (on Windows, all);
       # - cargo test: the ported modules against what the TypeScript's own
       #   functions answered under bun;
       # - the npm package packed with this binary by rustify's pack.mjs and
@@ -99,7 +101,7 @@ jobs:
       # 83 cases that ran there before the verifier's took over 25 minutes,
       # and 129 run there now.
       parity-timeout-minutes: 90
-      parity-platforms: '["linux-x64", "darwin-arm64", "win32-x64"]'
+      parity-platforms: '["linux-x64", "linux-arm64", "darwin-arm64", "darwin-x64", "win32-x64"]'
       parity: >-
         bun install --frozen-lockfile
         && sh rs/parity/proof.sh "$RUSTIFY_PARITY" "$RUSTIFY_BIN_DIR/wtx"

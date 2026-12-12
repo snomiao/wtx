@@ -44,8 +44,10 @@
 //    "bodyHex": "61ff", "from": "127.0.0.2"}
 //        one request on a connection of its own (Connection: close); a body
 //        that is not a string is sent as its JSON text, "bodyHex" as these
-//        bytes. "from" is the client's own address. Prints the status,
-//        Content-Type and body. On Windows, where it made a session (201),
+//        bytes. "from" is the client's own address ("<OTHER>": one of this
+//        machine's that is not 127.0.0.1, see source()). Prints the status line,
+//        every header line as it came (the value of Date as <date>) and the
+//        body. On Windows, where it made a session (201),
 //        it then waits for the session's first output (see firstOutput).
 //   {"ws": "?cwd=<CWD>&cols=100", "name": "a", "path": "/", "from": ..., "headers": {...}}
 //        a WebSocket handshake; prints its status (101, or the answer).
@@ -58,6 +60,12 @@
 //        into chunks depends on timing).
 //   {"send": "a", "text": "..."} / {"send": "a", "binary": "..."}  (UTF-8 bytes)
 //   {"send": "a", "hex": "c3"}  a binary frame of these bytes
+//   {"send": "a", "frame": {"opcode": 9, "payload": "x", "fin": false, "rsv": 4,
+//    "code": 4000, "hex": "c328", "unmasked": true}}  a frame as described
+//   {"send": "a", "hex": "ff", "rawFrame": true}  these bytes as they are
+//   {"raw": "GET / HTTP/1.1\r\n\r\n", "end": true, "quiet": 500} or {"rawHex": "..."}
+//        bytes on a connection of their own; prints all that came back (the
+//        value of a Date header as <date>) and whether the server closed it
 //   {"close": "a"}  closes the WebSocket from this side, and prints how the
 //        server answered
 //   {"wait": "<key>", "contains": "...", "timeout": 10000}
@@ -76,7 +84,10 @@
 //        the first step only), so that the server cannot bind it
 // In any string of a step, <BUN> stands for the bun on PATH and {PORT} for
 // the port; in the server's variables too, and {SECRET} for a random key
-// made for this run (printed as <SECRET>).
+// made for this run (printed as <SECRET>). {[*3000} stands for 3000 "[",
+// {]*3000} for as many "]" (JSON nested deep, without a variable too long
+// for the system: Linux takes 128 KiB at most), and a run of more than 64
+// of either is printed so.
 //
 // How the server is started, by variables of the case (none reaches it):
 //   PARITY_DIRECT=1     with this script's own stdin, stdout and stderr (a
@@ -127,6 +138,7 @@ import { spawn, spawnSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import net from "node:net";
+import os from "node:os";
 import path from "node:path";
 import { install, REPO } from "./install.mjs";
 
@@ -179,7 +191,11 @@ let port = await freePort();
 const secret = crypto.randomBytes(16).toString("hex");
 const fill = (value) =>
   typeof value === "string"
-    ? value.replaceAll("<BUN>", bun).replaceAll("{PORT}", String(port)).replaceAll("{SECRET}", secret)
+    ? value
+        .replaceAll("<BUN>", bun)
+        .replaceAll("{PORT}", String(port))
+        .replaceAll("{SECRET}", secret)
+        .replace(/\{([[\]])\*([0-9]+)\}/g, (_, bracket, count) => bracket.repeat(Number(count)))
     : Array.isArray(value)
       ? value.map(fill)
       : value && typeof value === "object"
@@ -210,6 +226,7 @@ function clean(text) {
   let result = text.split(secret).join("<SECRET>");
   for (const spelling of bunSpellings) result = result.split(spelling).join("<BUN>");
   result = result.replace(/s_[0-9a-f]{12}/g, (key) => sessionKeys.get(key) ?? key);
+  result = result.replace(/\[{65,}|\]{65,}/g, (run) => `{${run[0]}*${run.length}}`);
   // The port where a port is written (`:3004`, `=3004`, `port 3004`), not
   // the same digits inside other text (bun's error page has an SVG path).
   result = result.replace(new RegExp(`(?<=[:=]|port )${port}(?![0-9])`, "g"), "<PORT>");
@@ -373,9 +390,26 @@ const listening = await until(() => /Terminal WS server listening on port .*\n/.
 
 // ── HTTP ────────────────────────────────────────────────────────────────────
 
+/**
+ * The address a client connects from. "<OTHER>" is one of this machine's
+ * that is not 127.0.0.1, so that the server sees a client from elsewhere:
+ * 127.0.0.2, where the loopback interface answers for all of 127.0.0.0/8
+ * (Linux, Windows); on macOS, whose loopback has 127.0.0.1 alone, the first
+ * IPv4 address of another interface (the connection still goes to
+ * 127.0.0.1, through the loopback interface).
+ */
+function source(from) {
+  if (from !== "<OTHER>") return from;
+  if (process.platform !== "darwin") return "127.0.0.2";
+  for (const addresses of Object.values(os.networkInterfaces())) {
+    for (const address of addresses ?? []) if (address.family === "IPv4" && !address.internal) return address.address;
+  }
+  throw new Error("this machine has no IPv4 address but 127.0.0.1 to connect from");
+}
+
 function request({ method, target, body, bodyHex, headers = {}, from }) {
   return new Promise((resolve) => {
-    const socket = net.connect({ host: "127.0.0.1", port, ...(from ? { localAddress: from } : {}) });
+    const socket = net.connect({ host: "127.0.0.1", port, ...(from ? { localAddress: source(from) } : {}) });
     const chunks = [];
     socket.on("data", (chunk) => chunks.push(chunk));
     socket.on("error", (error) => resolve({ error: error.code || error.message }));
@@ -396,7 +430,8 @@ function parseResponse(raw) {
   const head = raw.subarray(0, split).toString("latin1").split("\r\n");
   const status = head[0].replace(/^HTTP\/1\.1 /, "");
   const headers = {};
-  for (const line of head.slice(1)) {
+  const lines = head.slice(1);
+  for (const line of lines) {
     const colon = line.indexOf(":");
     headers[line.slice(0, colon).toLowerCase()] = line.slice(colon + 1).trim();
   }
@@ -413,7 +448,19 @@ function parseResponse(raw) {
     }
     body = Buffer.concat(parts);
   }
-  return { status, headers, body };
+  return { status, headers, body, lines, statusLine: head[0] };
+}
+
+/** A response's head as it came, but for the clock: its status line, then
+ *  each header line in its order and its spelling, `Date`'s value as <date>. */
+function shownHead(answer, indent = "  ") {
+  const lines = [`< ${answer.statusLine}`];
+  for (const line of answer.lines) {
+    const colon = line.indexOf(":");
+    const name = colon < 0 ? line : line.slice(0, colon);
+    lines.push(`${indent}${/^date$/i.test(name) && colon >= 0 ? `${name}: <date>` : line}`);
+  }
+  return lines;
 }
 
 async function http(step) {
@@ -423,12 +470,51 @@ async function http(step) {
   say(`> ${method} ${target}${sent}${extra}${step.from ? ` (from ${step.from})` : ""}`);
   const answer = await request({ method, target, body: step.body, bodyHex: step.bodyHex, headers: step.headers, from: step.from });
   if (answer.error) return say(`< (no answer: ${answer.error})`);
-  const { status, headers, body } = parseResponse(answer.raw);
+  const parsed = parseResponse(answer.raw);
+  const { status, headers, body } = parsed;
   if (!headers) return say(`< ${status}`);
-  say(`< ${status}; content-type: ${headers["content-type"] ?? "(none)"}`);
+  for (const line of shownHead(parsed)) say(line);
   say(`  ${shown(body)}`);
   if (isWindows && /^201\b/.test(status)) await firstOutput(body);
   return body;
+}
+
+/**
+ * Bytes as they are, on a connection of their own (`raw`, a string sent as
+ * UTF-8, or `rawHex`): what came back until the server closed the connection
+ * or had said nothing for `quiet` ms (500), printed as it came but for the
+ * values of Date headers (<date>). With `"end": true` this side ends its
+ * half of the connection once it has sent them.
+ */
+async function rawRequest(step) {
+  const payload = step.rawHex !== undefined ? Buffer.from(step.rawHex, "hex") : Buffer.from(step.raw);
+  say(`> raw ${step.rawHex !== undefined ? `hex ${step.rawHex}` : JSON.stringify(step.raw)}${step.end ? " (then the end of this side)" : ""}`);
+  const answer = await new Promise((resolve) => {
+    const socket = net.connect({ host: "127.0.0.1", port });
+    const chunks = [];
+    let closed = false;
+    let last = Date.now();
+    socket.on("data", (chunk) => {
+      chunks.push(chunk);
+      last = Date.now();
+    });
+    socket.on("error", () => {});
+    socket.on("close", () => {
+      closed = true;
+    });
+    socket.write(payload, () => {
+      if (step.end) socket.end();
+    });
+    const quiet = step.quiet ?? 500;
+    (async () => {
+      await until(() => closed || Date.now() - last >= quiet, 10000);
+      socket.destroy();
+      resolve({ raw: Buffer.concat(chunks), closed });
+    })();
+  });
+  const text = answer.raw.toString("latin1").replace(/(\r\ndate: )[^\r]*(?=\r\n)/gi, "$1<date>");
+  say(`< ${shown(Buffer.from(text, "latin1"))}`);
+  say(`  (${answer.closed ? "the server closed the connection" : "the connection stayed open"})`);
 }
 
 /** The sessions the server lists (GET /sessions), or null. */
@@ -501,7 +587,7 @@ function openSocket(step) {
   const target = `${step.path || "/"}${step.ws}`;
   say(`ws ${name}: open ${target}${step.from ? ` (from ${step.from})` : ""}`);
   return new Promise((resolve) => {
-    const socket = net.connect({ host: "127.0.0.1", port, ...(step.from ? { localAddress: step.from } : {}) });
+    const socket = net.connect({ host: "127.0.0.1", port, ...(step.from ? { localAddress: source(step.from) } : {}) });
     const key = crypto.randomBytes(16).toString("base64");
     const ws = { name, socket, pending: Buffer.alloc(0), frames: [], closed: null, handshake: null, fragments: null };
     sockets.set(name, ws);
@@ -516,7 +602,11 @@ function openSocket(step) {
       ws.closed ??= "connection closed without a close frame";
       if (!ws.handshake) {
         const answer = parseResponse(ws.pending);
-        say(`ws ${name}: < ${answer.status}${answer.body ? ` ${shown(answer.body)}` : ""}`);
+        if (!answer.headers) say(`ws ${name}: < ${answer.status}`);
+        else {
+          for (const line of shownHead(answer)) say(`ws ${name}: ${line}`);
+          say(`  ${shown(answer.body)}`);
+        }
         resolve();
       }
     });
@@ -530,6 +620,8 @@ function openSocket(step) {
         const accept = crypto.createHash("sha1").update(key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").digest("base64");
         ws.handshake = head.includes(accept) ? "101" : "101 with a wrong Sec-WebSocket-Accept";
         say(`ws ${name}: < ${ws.handshake}`);
+        // The handshake's own head, the accept key (which is random) as <accept>.
+        for (const line of head.split("\r\n").slice(1)) say(`  ${line.split(accept).join("<accept>").replace(/^(date:).*/i, "$1 <date>")}`);
         ws.pending = ws.pending.subarray(split + 4);
         resolve();
       }
@@ -611,6 +703,36 @@ function sendFrame(ws, opcode, payload) {
     head[1] = 0x80 | 127;
     head.writeBigUInt64BE(BigInt(length), 2);
   }
+  const masked = Buffer.from(payload);
+  for (let i = 0; i < masked.length; i++) masked[i] ^= mask[i % 4];
+  try {
+    ws.socket.write(Buffer.concat([head, mask, masked]));
+  } catch {}
+}
+
+/**
+ * A frame as a step describes it: {opcode, payload (UTF-8) or hex, code (a
+ * close code put first), fin (default true), rsv (the three bits, 0-7),
+ * unmasked}: for frames a browser would not send.
+ */
+function sendCustomFrame(ws, frame) {
+  let payload = frame.hex !== undefined ? Buffer.from(frame.hex, "hex") : Buffer.from(frame.payload ?? "");
+  if (frame.code !== undefined) {
+    const code = Buffer.alloc(2);
+    code.writeUInt16BE(frame.code);
+    payload = Buffer.concat([code, payload]);
+  }
+  const first = (frame.fin === false ? 0 : 0x80) | ((frame.rsv ?? 0) << 4) | frame.opcode;
+  const length = payload.length;
+  const head = length < 126 ? Buffer.from([first, length]) : Buffer.from([first, 126, length >> 8, length & 255]);
+  if (frame.unmasked) {
+    try {
+      ws.socket.write(Buffer.concat([head, payload]));
+    } catch {}
+    return;
+  }
+  head[1] |= 0x80;
+  const mask = crypto.randomBytes(4);
   const masked = Buffer.from(payload);
   for (let i = 0; i < masked.length; i++) masked[i] ^= mask[i % 4];
   try {
@@ -705,7 +827,12 @@ if (listening && !ended) {
     else if (step.send) {
       const ws = sockets.get(step.send);
       if (!ws) say(`send ${step.send}: no such WebSocket`);
-      else if (step.text !== undefined) sendFrame(ws, 1, Buffer.from(step.text));
+      else if (step.frame) sendCustomFrame(ws, step.frame);
+      else if (step.rawFrame && step.hex !== undefined) {
+        try {
+          ws.socket.write(Buffer.from(step.hex, "hex"));
+        } catch {}
+      } else if (step.text !== undefined) sendFrame(ws, 1, Buffer.from(step.text));
       else if (step.hex !== undefined) sendFrame(ws, 2, Buffer.from(step.hex, "hex"));
       else sendFrame(ws, 2, Buffer.from(step.binary));
     } else if (step.close) await closeSocket(step.close);
@@ -724,7 +851,8 @@ if (listening && !ended) {
       }
     } else if (step.until === "end") {
       if (!(await until(() => ended, step.timeout ?? 10000))) say(`(the server did not end within ${step.timeout ?? 10000} ms)`);
-    } else if (step.sleep) await pause(step.sleep);
+    } else if (step.raw !== undefined || step.rawHex !== undefined) await rawRequest(step);
+    else if (step.sleep) await pause(step.sleep);
     else say(`(a step this script does not know: ${JSON.stringify(raw)})`);
   }
   for (const name of [...sockets.keys()]) await closeSocket(name, true);

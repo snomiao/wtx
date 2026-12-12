@@ -69,12 +69,12 @@ pub fn validate_cwd(raw: Option<&str>, exists: impl Fn(&str) -> bool) -> Result<
 }
 
 /// `sessionSize(value, min)`: the cols or rows a session is made with, at
-/// least `min`; `None` for NaN, the infinities and anything above
-/// MAX_SIZE, which the server refuses (bun-pty cannot start a program at
-/// such a size, and a WebSocket's open handler that throws ends the
-/// server).
+/// least `min` and without a fraction; `None` for NaN, the infinities and
+/// anything above MAX_SIZE, which the server refuses (bun-pty cannot start
+/// a program at such a size, and a WebSocket's open handler that throws
+/// ends the server).
 pub fn session_size(value: f64, min: f64) -> Option<f64> {
-    (value.is_finite() && value <= MAX_SIZE).then(|| js_max(min, value))
+    (value.is_finite() && value <= MAX_SIZE).then(|| js_max(min, value).floor())
 }
 
 /// A terminal size, in JavaScript numbers.
@@ -100,7 +100,7 @@ pub fn negotiate_size(caps: &[TermSize], current: TermSize) -> TermSize {
     if !cols.is_finite() || !rows.is_finite() {
         return current;
     }
-    TermSize { cols: js_max(MIN_COLS, cols.floor()), rows: js_max(MIN_ROWS, rows.floor()) }
+    TermSize { cols: js_min(MAX_SIZE, js_max(MIN_COLS, cols.floor())), rows: js_min(MAX_SIZE, js_max(MIN_ROWS, rows.floor())) }
 }
 
 /// `setClientCap(ws, cols, rows)`: a client's own size, at least 10 x 2
@@ -182,7 +182,9 @@ pub fn osc7_cwd(data: &[u8]) -> Option<String> {
     const START: &str = "\x1b]7;file://";
     for (at, _) in text.match_indices(START) {
         let rest = &text[at + START.len()..];
-        let Some(slash) = rest.find('/') else { continue };
+        let Some(slash) = rest.find('/') else {
+            continue;
+        };
         let path = &rest[slash..];
         let mut found = None;
         for (i, c) in path.char_indices().skip(1) {
@@ -220,14 +222,81 @@ pub fn query_replies(data: &[u8]) -> Vec<&'static str> {
 
 /// `ALLOW_ENV_NAMES` and `ALLOW_ENV_PREFIXES`.
 pub const ALLOW_ENV_NAMES: &[&str] = &[
-    "PATH", "HOME", "USER", "LOGNAME", "SHELL", "PWD", "OLDPWD", "LANG", "LANGUAGE", "TZ", "TERM", "COLORTERM", "TMPDIR", "TMP", "TEMP", "HOSTNAME", "HOSTTYPE",
-    "MACHTYPE", "OSTYPE", "DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "SSH_AUTH_SOCK", "SSH_AGENT_PID", "EDITOR", "VISUAL", "PAGER", "MANPAGER", "LESS", "MORE",
-    "KUBECONFIG", "DOCKER_HOST", "DOCKER_CONTEXT", "GITHUB_OWNER", "GH_TOKEN", "GITHUB_TOKEN", "ZDOTDIR", "VSCODE_IPC_HOOK_CLI", "VSCODE_GIT_ASKPASS_NODE",
-    "VSCODE_GIT_ASKPASS_MAIN", "VSCODE_GIT_IPC_HANDLE", "TERM_PROGRAM", "TERM_PROGRAM_VERSION", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "PROGRAMDATA",
-    "HOMEDRIVE", "HOMEPATH", "SystemRoot", "SystemDrive", "ProgramFiles", "ProgramFiles(x86)", "ProgramW6432", "ComSpec", "OS", "PATHEXT", "WINDIR",
-    "COMPUTERNAME", "USERNAME", "USERDOMAIN", "USERDOMAIN_ROAMINGPROFILE", "NUMBER_OF_PROCESSORS", "PROCESSOR_ARCHITECTURE", "PROCESSOR_IDENTIFIER",
-    "PROCESSOR_LEVEL", "PROCESSOR_REVISION", "ALLUSERSPROFILE", "PUBLIC", "CommonProgramFiles", "CommonProgramFiles(x86)", "CommonProgramW6432", "PSModulePath",
-    "CODEHOST", "CODEHOST_ROOT",
+    "PATH",
+    "HOME",
+    "USER",
+    "LOGNAME",
+    "SHELL",
+    "PWD",
+    "OLDPWD",
+    "LANG",
+    "LANGUAGE",
+    "TZ",
+    "TERM",
+    "COLORTERM",
+    "TMPDIR",
+    "TMP",
+    "TEMP",
+    "HOSTNAME",
+    "HOSTTYPE",
+    "MACHTYPE",
+    "OSTYPE",
+    "DISPLAY",
+    "WAYLAND_DISPLAY",
+    "XAUTHORITY",
+    "SSH_AUTH_SOCK",
+    "SSH_AGENT_PID",
+    "EDITOR",
+    "VISUAL",
+    "PAGER",
+    "MANPAGER",
+    "LESS",
+    "MORE",
+    "KUBECONFIG",
+    "DOCKER_HOST",
+    "DOCKER_CONTEXT",
+    "GITHUB_OWNER",
+    "GH_TOKEN",
+    "GITHUB_TOKEN",
+    "ZDOTDIR",
+    "VSCODE_IPC_HOOK_CLI",
+    "VSCODE_GIT_ASKPASS_NODE",
+    "VSCODE_GIT_ASKPASS_MAIN",
+    "VSCODE_GIT_IPC_HANDLE",
+    "TERM_PROGRAM",
+    "TERM_PROGRAM_VERSION",
+    "USERPROFILE",
+    "APPDATA",
+    "LOCALAPPDATA",
+    "PROGRAMDATA",
+    "HOMEDRIVE",
+    "HOMEPATH",
+    "SystemRoot",
+    "SystemDrive",
+    "ProgramFiles",
+    "ProgramFiles(x86)",
+    "ProgramW6432",
+    "ComSpec",
+    "OS",
+    "PATHEXT",
+    "WINDIR",
+    "COMPUTERNAME",
+    "USERNAME",
+    "USERDOMAIN",
+    "USERDOMAIN_ROAMINGPROFILE",
+    "NUMBER_OF_PROCESSORS",
+    "PROCESSOR_ARCHITECTURE",
+    "PROCESSOR_IDENTIFIER",
+    "PROCESSOR_LEVEL",
+    "PROCESSOR_REVISION",
+    "ALLUSERSPROFILE",
+    "PUBLIC",
+    "CommonProgramFiles",
+    "CommonProgramFiles(x86)",
+    "CommonProgramW6432",
+    "PSModulePath",
+    "CODEHOST",
+    "CODEHOST_ROOT",
 ];
 pub const ALLOW_ENV_PREFIXES: &[&str] = &["LC_", "XDG_", "NODE_", "npm_", "NPM_", "BUN_", "PNPM_", "YARN_", "GIT_", "VSCODE_", "TERMINFO", "SSH_"];
 
@@ -311,7 +380,7 @@ pub fn spawn_line(cmd: &[String], cols: f64, rows: f64, cwd: &str) -> Option<Str
 /// A session as `/status/:owner/:repo` and `/summary` look at it.
 #[derive(Debug, Clone)]
 pub struct SessionView<'a> {
-    pub cwd: &'a str,
+    pub cwd: &'a js::JsString,
     pub last_activity: f64,
 }
 
@@ -320,16 +389,11 @@ pub struct SessionView<'a> {
 /// `/r/o/p`) is active when it printed within the last 60 seconds.
 pub fn status_for_repo(sessions: &[SessionView], repo_folder: &str, now: f64) -> Option<String> {
     for session in sessions {
-        if !session.cwd.starts_with(repo_folder) {
+        if !session.cwd.starts_with(&js::JsString::new(repo_folder)) {
             continue;
         }
         let age = now - session.last_activity;
-        return Some(format!(
-            "{{\"status\":\"{}\",\"lastActivity\":{},\"cwd\":{}}}",
-            if age < 60_000.0 { "active" } else { "idle" },
-            js::json_number(session.last_activity)?,
-            js::json_string(session.cwd)
-        ));
+        return Some(format!("{{\"status\":\"{}\",\"lastActivity\":{},\"cwd\":{}}}", if age < 60_000.0 { "active" } else { "idle" }, js::json_number(session.last_activity)?, session.cwd.json()));
     }
     Some("{\"status\":\"closed\",\"lastActivity\":null,\"cwd\":null}".into())
 }
@@ -337,8 +401,8 @@ pub fn status_for_repo(sessions: &[SessionView], repo_folder: &str, now: f64) ->
 /// Which session `getTermSummaryForCwd(cwd)` summarises: the first whose
 /// directory is `cwd` or lies below `cwd + "/"`.
 pub fn summary_session(sessions: &[SessionView], cwd: &str) -> Option<usize> {
-    let below = format!("{cwd}/");
-    sessions.iter().position(|s| s.cwd == cwd || s.cwd.starts_with(&below))
+    let below = js::JsString::new(&format!("{cwd}/"));
+    sessions.iter().position(|s| s.cwd.is(cwd) || s.cwd.starts_with(&below))
 }
 
 /// `renderTerminalBuffer` when @xterm/headless cannot be loaded: escape
@@ -535,13 +599,13 @@ mod tests {
     fn status_and_summary_pick_the_sessions_the_typescript_picks() {
         let data = testdata::server();
         for case in list(&data, "statusForRepo") {
-            let cwds: Vec<(String, f64)> = case[0].as_array().unwrap().iter().map(|s| (text(&s[0]).to_string(), s[1].as_f64().unwrap())).collect();
+            let cwds: Vec<(js::JsString, f64)> = case[0].as_array().unwrap().iter().map(|s| (js::JsString::new(text(&s[0])), s[1].as_f64().unwrap())).collect();
             let views: Vec<SessionView> = cwds.iter().map(|(cwd, at)| SessionView { cwd, last_activity: *at }).collect();
             let now = case[1].as_f64().unwrap();
             assert_eq!(status_for_repo(&views, text(&case[2]), now).as_deref(), case[3].as_str(), "{case}");
         }
         for case in list(&data, "summarySession") {
-            let cwds: Vec<&str> = case[0].as_array().unwrap().iter().map(text).collect();
+            let cwds: Vec<js::JsString> = case[0].as_array().unwrap().iter().map(|c| js::JsString::new(text(c))).collect();
             let views: Vec<SessionView> = cwds.iter().map(|cwd| SessionView { cwd, last_activity: 0.0 }).collect();
             let key = summary_session(&views, text(&case[1])).map(|i| format!("k{i}"));
             assert_eq!(key.as_deref(), case[2].as_str(), "{case}");
@@ -572,7 +636,9 @@ mod tests {
     fn the_start_up_line_is_the_typescripts() {
         let data = testdata::js();
         for case in list(&data, "parseInt") {
-            let Some(port) = port_variable(Some(text(&case[0]))) else { continue };
+            let Some(port) = port_variable(Some(text(&case[0]))) else {
+                continue;
+            };
             assert_eq!(shown(port), text(&case[1]));
         }
         assert_eq!(port_variable(None), Some(3004.0));

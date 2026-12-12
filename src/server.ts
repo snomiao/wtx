@@ -37,11 +37,23 @@ async function renderTerminalBuffer(
 ): Promise<string> {
   try {
     const { Terminal } = await import("@xterm/headless");
+    // The cells a render may keep, screen and scrollback (xterm keeps 12 bytes
+    // a cell: 768 MB at most). A larger screen is stripped instead, and the
+    // scrollback is cut to what fits.
+    const RENDER_MAX_CELLS = 2 ** 26;
+    if (cols * rows > RENDER_MAX_CELLS) throw new RangeError("screen too large to render");
     // scrollback must hold at least tailN+offsetN lines so slice works correctly.
     // cat (tailN==0 && offsetN==0): large scrollback for full history.
-    const scrollback = tailN > 0 || offsetN > 0 ? tailN + offsetN + rows : 50000;
-    const term = new Terminal({ cols, rows, scrollback, allowProposedApi: true });
-    await new Promise<void>((resolve) => term.write(data, resolve));
+    const scrollback = Math.min(tailN > 0 || offsetN > 0 ? tailN + offsetN + rows : 50000, Math.floor(RENDER_MAX_CELLS / cols) - rows);
+    // logLevel "off": xterm logs a parsing error to the server's stderr for a
+    // DEL (0x7f) it is given, on every render of such output.
+    const term = new Terminal({ cols, rows, scrollback, allowProposedApi: true, logLevel: "off" });
+    // Written synchronously, inside this try: an exception of xterm's while it
+    // parses (ED 1 with the cursor at the bottom right of a fresh screen) is
+    // thrown from term.write's timer, outside the try, and ends the server.
+    // term.write parses a single write in one go too; writeSync is the
+    // terminal core's own method for that.
+    (term as unknown as { _core: { writeSync(data: Uint8Array): void } })._core.writeSync(data);
     const buf = term.buffer.active;
     const lines: string[] = [];
     for (let i = 0; i < buf.length; i++) {
@@ -472,11 +484,30 @@ function validateCwd(raw: string | null): string {
  * PTY takes: bun-pty cannot start a program at such a size (`cols=abc`, an
  * empty `cols=`, `cols=2147483648`), and a WebSocket's open handler that
  * throws ends the whole server. Below the least it is raised to it, as
- * before.
+ * before, and a fraction is dropped, as bun-pty drops it for the PTY:
+ * @xterm/headless never finished writing to a terminal of 3.5 rows, so
+ * `?tail=`, `?offset=` and `/summary` never answered for such a session.
  */
 function sessionSize(value: number, min: number): number | null {
   if (!Number.isFinite(value) || value > MAX_SIZE) return null;
-  return Math.max(min, value);
+  return Math.floor(Math.max(min, value));
+}
+
+/**
+ * A route's session key, percent-decoded; null where it is not valid
+ * percent-encoding (`%ZZ`, a lone `%E0%A4`), which decodeURIComponent throws
+ * on: answered with 400, not bun's error page.
+ */
+function decodeKey(raw: string): string | null {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return null;
+  }
+}
+
+function invalidKey(raw: string): Response {
+  return new Response(`invalid session key: ${raw}`, { status: 400 });
 }
 
 // --- Size negotiation across attached clients ---
@@ -503,7 +534,10 @@ export function negotiateSize(caps: Iterable<TermSize>, current: TermSize): Term
     rows = Math.min(rows, c.rows);
   }
   if (!Number.isFinite(cols) || !Number.isFinite(rows)) return current;
-  return { cols: Math.max(MIN_COLS, Math.floor(cols)), rows: Math.max(MIN_ROWS, Math.floor(rows)) };
+  return {
+    cols: Math.min(MAX_SIZE, Math.max(MIN_COLS, Math.floor(cols))),
+    rows: Math.min(MAX_SIZE, Math.max(MIN_ROWS, Math.floor(rows))),
+  };
 }
 
 /** A client's own terminal size, as it last reported it. */
@@ -564,8 +598,25 @@ export function startTerminalWS() {
     port: PORT,
     hostname: process.env.TERMINAL_WS_HOST ?? "127.0.0.1",
 
+    // A handler that throws, where JavaScript cannot make a number or a
+    // string of a value in a request's JSON (an object with a `toString` of
+    // its own): a plain 500, not bun's error page with the stack.
+    error(err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error(`[term] request failed: ${msg}`);
+      return new Response(`internal error: ${msg}`, { status: 500 });
+    },
+
     async fetch(req, server) {
-      const url = new URL(req.url);
+      // bun gives a bare path for req.url where the Host header is no host
+      // (`Host: a b`, none in HTTP/1.0), which new URL throws on: answered
+      // with 400, not bun's error page.
+      let url: URL;
+      try {
+        url = new URL(req.url);
+      } catch {
+        return new Response("invalid request URL", { status: 400 });
+      }
 
       // Require access key for non-loopback connections
       if (ACCESS_KEY) {
@@ -666,7 +717,9 @@ export function startTerminalWS() {
       // Returns branch, staged/unstaged/untracked counts, and ahead/behind — same as fetchGitStatus().
       const gitMatch = url.pathname.match(/^\/sessions\/([^/]+)\/git$/);
       if (gitMatch && req.method === "GET") {
-        const session = sessions.get(decodeURIComponent(gitMatch[1]));
+        const key = decodeKey(gitMatch[1]);
+        if (key === null) return invalidKey(gitMatch[1]);
+        const session = sessions.get(key);
         if (!session) return new Response("session not found", { status: 404 });
         const cwd = session.cwd;
         // git runs what the session's repository configures (core.fsmonitor),
@@ -675,11 +728,18 @@ export function startTerminalWS() {
         const env = scrubSecrets(process.env);
         const git = (...args: string[]) =>
           Bun.spawn(["git", "-C", cwd, ...args], { env, stdout: "pipe", stderr: "pipe" });
-        const [branchProc, porcelainProc, abProc] = [
-          git("branch", "--show-current"),
-          git("status", "--porcelain"),
-          git("rev-list", "--left-right", "--count", "@{u}...HEAD"),
-        ];
+        let procs: ReturnType<typeof git>[];
+        try {
+          procs = [
+            git("branch", "--show-current"),
+            git("status", "--porcelain"),
+            git("rev-list", "--left-right", "--count", "@{u}...HEAD"),
+          ];
+        } catch {
+          // No git on PATH: Bun.spawn throws, which would be bun's error page.
+          return new Response("could not run git", { status: 500 });
+        }
+        const [branchProc, porcelainProc, abProc] = procs;
         const [branch, porcelain, ab] = (
           await Promise.all(
             [branchProc, porcelainProc, abProc].map((p) => new Response(p.stdout).text()),
@@ -717,7 +777,8 @@ export function startTerminalWS() {
       // Replaces any existing session with the same key.
       const sessionMatch = url.pathname.match(/^\/sessions\/([^/]+)$/);
       if (sessionMatch) {
-        const key = decodeURIComponent(sessionMatch[1]);
+        const key = decodeKey(sessionMatch[1]);
+        if (key === null) return invalidKey(sessionMatch[1]);
         if (req.method === "POST") {
           let body: { cmd?: string[]; cwd?: string; cols?: number; rows?: number } = {};
           try {
@@ -730,6 +791,14 @@ export function startTerminalWS() {
             Array.isArray(body.cmd) && body.cmd.length > 0
               ? body.cmd
               : [process.env.SHELL || "bash"];
+          // bun-pty quotes each item as a string: anything else used to end
+          // in JavaScriptCore's TypeError, or in a session of `''`. A NUL
+          // cuts bun-pty's command line short, and an empty program cannot
+          // be run: both used to start a session whose output was bun's
+          // crash report (the forked child aborts where exec fails).
+          if (!cmd.every((item) => typeof item === "string" && !item.includes("\0")) || cmd[0] === "") {
+            return new Response(`invalid cmd: ${JSON.stringify(body.cmd)}`, { status: 400 });
+          }
           // A number, or what Math.max made a number of before ("100", true).
           const cols = sessionSize(Number(body.cols ?? 80), MIN_COLS);
           const rows = sessionSize(Number(body.rows ?? 24), MIN_ROWS);
@@ -737,9 +806,13 @@ export function startTerminalWS() {
             const name = cols === null ? "cols" : "rows";
             return new Response(`invalid ${name}: ${JSON.stringify(body[name])}`, { status: 400 });
           }
+          const rawCwd: unknown = body.cwd ?? process.env.WTX_DEFAULT_CWD ?? process.cwd();
+          if (typeof rawCwd !== "string") {
+            return new Response(`invalid cwd: ${JSON.stringify(rawCwd)}`, { status: 400 });
+          }
           let cwd: string;
           try {
-            cwd = validateCwd(body.cwd ?? process.env.WTX_DEFAULT_CWD ?? process.cwd());
+            cwd = validateCwd(rawCwd);
           } catch (err) {
             return new Response(err instanceof Error ? err.message : String(err), {
               status: 400,

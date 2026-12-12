@@ -587,6 +587,11 @@ const fixtures: Record<string, Record<string, unknown>> = { js: {}, summary: {},
     record.cwd = pick(r, ["/srv", "/r/o/p"]);
     const startEnv = { ...record.env };
     const sockets: any[] = [];
+    // Bun.serve calls nothing of a WebSocket's after its close: a message
+    // or a close drawn for one that is closed is left out (its draws are
+    // made all the same, so that the rest of the scenario stays as it is).
+    const closed = new Set<number>();
+    let leftOut = false;
     const events: unknown[] = [];
     const count = 4 + below(r, 26);
     // After a change to what ws.send returns, output with an OSC 7 follows,
@@ -596,6 +601,7 @@ const fixtures: Record<string, Record<string, unknown>> = { js: {}, summary: {},
       effects = [];
       captureConsole();
       let event: Record<string, unknown> = {};
+      leftOut = false;
       try {
         const roll = r();
         const ptyCount = handles.length - handleBase;
@@ -661,16 +667,21 @@ const fixtures: Record<string, Record<string, unknown>> = { js: {}, summary: {},
           const binary = r() < 0.15;
           const message = binary ? pick(r, ["61ff62", "efbbbf6869", "e282"]) : pick(r, MESSAGES);
           event = { message: { client: id, ...(binary ? { hex: message } : { text: message }) } };
-          try {
-            options.websocket.message(sockets[id], binary ? Buffer.from(message, "hex") : message);
-            await drain();
-          } catch (error) {
-            event.throws = (error as Error).message;
+          leftOut = closed.has(id);
+          if (!leftOut) {
+            try {
+              options.websocket.message(sockets[id], binary ? Buffer.from(message, "hex") : message);
+              await drain();
+            } catch (error) {
+              event.throws = (error as Error).message;
+            }
           }
         } else if (roll < 0.61 && sockets.length) {
           const id = below(r, sockets.length);
           event = { close: id };
-          options.websocket.close(sockets[id], 1000, "");
+          leftOut = closed.has(id);
+          closed.add(id);
+          if (!leftOut) options.websocket.close(sockets[id], 1000, "");
         } else if ((roll < 0.78 || backedUp) && ptyCount) {
           const pty = below(r, ptyCount);
           const big = below(r, 30) === 0;
@@ -711,7 +722,7 @@ const fixtures: Record<string, Record<string, unknown>> = { js: {}, summary: {},
       }
       event.effects = effects;
       backedUp = "sendResult" in event;
-      events.push(event);
+      if (!leftOut) events.push(event);
     }
     // The scenario's PTYs stop reading; the next scenario has fresh ones.
     // (What that does is not part of the scenario.)
