@@ -60,7 +60,12 @@
 #      npm is the one on PATH, or PARITY_NPM_CLI (an npm-cli.js the
 #      driver's runtime runs) where there is none; pnpm is PARITY_PNPM_CLI
 #      (a pnpm.cjs or pnpm.mjs that bun runs), or the one on PATH on Linux
-#      and macOS.
+#      and macOS;
+#   5. on Linux and macOS, rs/parity/limits.mjs: what the binary named
+#      above holds while clients misbehave (sessions deleted and replaced,
+#      a client that reads nothing, idle connections, a body without a
+#      length over 128 MiB, objects of 100000 members, too few
+#      descriptors), within Bun.serve's bounds.
 #
 # There is no run on a terminal (--tty): wtx writes only to its own stdout
 # and stderr, which rs/parity/drive.mjs reads through pipes, and what a
@@ -199,6 +204,15 @@ runs="$runs unit"
 # shellcheck disable=SC2086 # $js is a command and its options
 start launcher run_in_dir $js rs/parity/launcher.mjs "$logs_for_node/dist" "$(spelt "$templates")"
 runs="$runs launcher"
+# What the binary holds while clients misbehave (step 5), where it is the
+# server; with descriptors for 2000 connections and the client's own.
+case $platform in
+  linux* | darwin*)
+    # shellcheck disable=SC2086 # $js is a command and its options
+    start limits run_in_dir sh -c 'ulimit -n 8192 2> /dev/null || ulimit -n 4096 2> /dev/null; exec "$@"' sh $js rs/parity/limits.mjs "$binary"
+    runs="$runs limits"
+    ;;
+esac
 wait
 
 echo "proof on $platform with bun $(bun --version), $lanes lane(s):$runs"
@@ -222,7 +236,7 @@ for name in $runs; do
       back=$((back + count))
       ;;
     unit) grep '^test result' "$logs/$name.log" | sed "s/^/$name: /" ;;
-    launcher) sed "s/^/$name: /" "$logs/$name.log" ;;
+    launcher | limits) sed "s/^/$name: /" "$logs/$name.log" ;;
   esac
 done
 if [ "$failed" = 0 ]; then
