@@ -46,8 +46,8 @@
 //   unread messages 10 WebSockets that read none of a session's 30 MB of
 //                  output: within 150 s (the ping at 104 s, the close 16 s
 //                  later) each is closed and what waited is let go (40 MiB
-//                  held at most after: bun holds 18 to 26 on Linux, the
-//                  binary 2 to 28)
+//                  held at most after: on Linux bun holds 26 to 39, the
+//                  binary 2 to 30)
 //
 // Linux reads /proc; macOS asks ps and lsof.
 import { execFileSync, spawn } from "node:child_process";
