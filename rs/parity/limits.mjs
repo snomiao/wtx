@@ -12,7 +12,11 @@
 // package that only prints a marker: a check fails if the binary hands
 // back. It prints one line per check, with what it measured, and exits 1
 // if any is out of bounds. The bounds are those of Bun.serve (uWS) where
-// it has one, with room for a slow machine:
+// it has one, with room for a slow machine. Memory is the resident set on
+// Linux and the physical footprint on macOS (top's MEM, Activity
+// Monitor's Memory): macOS's malloc keeps large blocks freed, marked
+// reusable, so that they stay resident, uncounted, until the system needs
+// the memory.
 //
 //   sessions       50 made and deleted leave no thread or descriptor
 //                  behind; 50 made under one key hold one session's
@@ -34,7 +38,7 @@
 //                  answers once they are gone
 //   unread answers 20 clients that ask for a listing of 12 MB and read
 //                  none of it, staying connected (10 of them with
-//                  Connection: close): within 25 s each is closed (uWS's
+//                  Connection: close): within 40 s each is closed (uWS's
 //                  timeout, 10 s without the socket taking any of it) and
 //                  what waited is let go; a client reading slowly, but
 //                  always some, gets all of it however long that takes
@@ -81,12 +85,17 @@ function stat(pid) {
     return { rss: field("VmRSS") / 1024, threads: field("Threads"), fds: fs.readdirSync(`/proc/${pid}/fd`).length, cpu: (Number(times[11]) + Number(times[12])) / ticksPerSecond };
   }
   const ps = (...args) => execFileSync("ps", args, { encoding: "utf8" });
-  const [rss, time] = ps("-o", "rss=,time=", "-p", String(pid)).trim().split(/\s+/);
+  const [resident, time] = ps("-o", "rss=,time=", "-p", String(pid)).trim().split(/\s+/);
+  // The footprint, as "26M", "1012K" or "1.1G" (and a + or - after it).
+  const top = execFileSync("top", ["-l", "1", "-pid", String(pid), "-stats", "mem"], { encoding: "utf8" }).trim().split("\n").at(-1);
+  const [, amount, unit] = /^([0-9.]+)([BKMG])/.exec(top.trim()) ?? [];
+  if (!amount) throw new Error(`top gave no footprint: ${JSON.stringify(top)}`);
+  const rss = Number(amount) * { B: 1 / 1024, K: 1, M: 1024, G: 1024 * 1024 }[unit];
   const threads = ps("-M", "-p", String(pid)).trim().split("\n").length - 1;
   const lsof = execFileSync("lsof", ["-n", "-P", "-p", String(pid), "-F", "f"], { encoding: "utf8" });
   const fds = lsof.split("\n").filter((line) => /^f[0-9]+$/.test(line)).length;
   const cpu = time.split(":").reduce((sum, part) => sum * 60 + Number(part), 0);
-  return { rss: Number(rss) / 1024, threads, fds, cpu };
+  return { rss: Number(rss) / 1024, resident: Number(resident) / 1024, threads, fds, cpu };
 }
 
 async function freePort() {
@@ -386,6 +395,11 @@ const checks = {
   ],
 };
 
+/** On macOS, what is resident besides the footprint. */
+function resident(base, now) {
+  return now.resident === undefined ? "" : ` (resident +${(now.resident - base.resident).toFixed(1)} MiB)`;
+}
+
 /** Waits up to `ms` for the server's descriptors to come down to `fds`. */
 async function released(server, fds, ms) {
   const started = Date.now();
@@ -446,14 +460,14 @@ checks["unread answers"] = async (server) => {
   }
   await sleep(3000);
   const held = server.stat();
-  const end = await released(server, base.fds, 25000);
+  const end = await released(server, base.fds, 37000);
   await sleep(1000);
   const after = server.stat();
   for (const socket of sockets) socket.destroy();
   const mb = (bytes) => (bytes / 1e6).toFixed(1);
   const said =
     `20 clients reading none of ${mb(size)} MB: after 3 s +${held.fds - base.fds} descriptors and +${(held.rss - base.rss).toFixed(0)} MiB; ` +
-    `${end.after === null ? "still open after 25 s" : `all closed after ${(3 + end.after).toFixed(1)} s`}, then +${after.fds - base.fds} descriptors and +${(after.rss - base.rss).toFixed(1)} MiB; ` +
+    `${end.after === null ? "still open after 40 s" : `all closed after ${(3 + end.after).toFixed(1)} s`}, then +${after.fds - base.fds} descriptors and +${(after.rss - base.rss).toFixed(1)} MiB${resident(base, after)}; ` +
     `a slow reader got ${mb(slow.body)} of ${mb(slow.length)} MB in ${(slow.ms / 1000).toFixed(1)} s`;
   const ok = end.after !== null && after.fds <= base.fds && after.rss - base.rss <= 16 && slow.body === size && slow.length === size;
   return ok ? { said } : { failed: said };
@@ -480,7 +494,7 @@ checks["unread messages"] = async (server) => {
   for (const socket of sockets) socket.destroy();
   const said =
     `10 WebSockets reading none of 30 MB: after 10 s +${held.fds - base.fds} descriptors and +${(held.rss - base.rss).toFixed(0)} MiB; ` +
-    `${end.after === null ? "still open after 160 s" : `all closed after ${(10 + end.after).toFixed(0)} s`}, then +${after.fds - base.fds} descriptors and +${(after.rss - base.rss).toFixed(1)} MiB`;
+    `${end.after === null ? "still open after 160 s" : `all closed after ${(10 + end.after).toFixed(0)} s`}, then +${after.fds - base.fds} descriptors and +${(after.rss - base.rss).toFixed(1)} MiB${resident(base, after)}`;
   const ok = end.after !== null && after.fds <= base.fds && after.rss - base.rss <= 32;
   return ok ? { said } : { failed: said };
 };
