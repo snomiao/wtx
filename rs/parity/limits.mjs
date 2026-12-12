@@ -20,9 +20,10 @@
 //   pings          100 MiB of WebSocket pings whose pongs are not read
 //                  (uWS sends no pong over 16 MiB waiting): 40 MiB at most
 //   idle           2000 connections with half a request head: 24 MiB
-//   chunked        a body of 200 MiB without a length: 413 Payload Too
-//                  Large after 128 MiB, closed, and the session is made
-//                  with defaults (POST /sessions/:key catches the error)
+//   chunked        a body without a length: 128 MiB taken, one byte more
+//                  answered 413 Payload Too Large and closed, and the
+//                  session made with defaults (POST /sessions/:key catches
+//                  the error)
 //   keys           an object of 100000 members over HTTP and WebSocket:
 //                  3 s each at most (bun: 0.1 s)
 //   descriptors    under `ulimit -n 64`, 200 connections: under 30% of a
@@ -284,31 +285,42 @@ const checks = {
     socket.on("error", (error) => (ended ??= error.code));
     socket.on("close", () => (ended ??= "closed"));
     socket.write("POST /sessions/big HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n");
+    // 128 MiB (not above), then one byte more, then nothing: the server
+    // has read all that was sent when it answers and closes. (Bytes it
+    // has not read would make the close a reset, which on macOS can reach
+    // the client before it reads the answer, from bun as from the binary.)
     const piece = Buffer.concat([Buffer.from(`${MiB.toString(16)}\r\n`), Buffer.alloc(MiB, 32), Buffer.from("\r\n")]);
     let most = 0;
-    let pieces = 0;
-    for (; pieces < 200 && !socket.destroyed && !reply.length; pieces++) {
-      if (!socket.write(piece)) {
-        await new Promise((resolve) => {
-          const done = () => {
-            socket.off("drain", done);
-            socket.off("close", done);
-            resolve();
-          };
-          socket.on("drain", done);
-          socket.on("close", done);
-        });
-      }
-      if (pieces % 8 === 0) most = Math.max(most, server.stat().rss);
+    let sent = 0;
+    const write = (bytes) =>
+      socket.write(bytes) ||
+      new Promise((resolve) => {
+        const done = () => {
+          socket.off("drain", done);
+          socket.off("close", done);
+          resolve();
+        };
+        socket.on("drain", done);
+        socket.on("close", done);
+      });
+    for (; sent < 128 * MiB && !socket.destroyed && !reply.length; sent += MiB) {
+      await write(piece);
+      if (sent % (8 * MiB) === 0) most = Math.max(most, server.stat().rss);
     }
-    for (let i = 0; i < 30 && !ended; i++) await sleep(100);
+    const early = reply.length > 0;
+    if (!socket.destroyed && !early) {
+      await write("1\r\nx\r\n");
+      sent += 1;
+    }
+    for (let i = 0; i < 50 && !ended; i++) await sleep(100);
+    most = Math.max(most, server.stat().rss);
     const closed = ended;
     socket.destroy();
     const head = reply.toString("latin1").split("\r\n\r\n")[0].replace(/\r\nDate: [^\r]*/, "");
     const list = await http(server.port, "GET", "/sessions");
     const keys = JSON.parse(list.body || "[]").map((session) => session.key);
-    const said = `${JSON.stringify(head)} after ${pieces} MiB, ${closed ?? "still open"}; sessions ${JSON.stringify(keys)}; ${(most - before).toFixed(0)} MiB more held at most`;
-    const ok = head === "HTTP/1.1 413 Payload Too Large\r\nConnection: close" && closed && keys.includes("big") && most - before <= 160;
+    const said = `${JSON.stringify(head)} after ${sent} bytes${early ? " (before 128 MiB)" : ""}, ${closed ?? "still open"}; sessions ${JSON.stringify(keys)}; ${(most - before).toFixed(0)} MiB more held at most`;
+    const ok = !early && head === "HTTP/1.1 413 Payload Too Large\r\nConnection: close" && closed && keys.includes("big") && most - before <= 160;
     return ok ? { said } : { failed: said };
   },
 
