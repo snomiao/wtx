@@ -1,3 +1,15 @@
+# [0.4.0](https://github.com/snomiao/wtx/compare/v0.3.5...v0.4.0) (2026-12-12)
+
+
+### Bug Fixes
+
+* **rs:** parity's raw steps read what came in before they count silence ([#12](https://github.com/snomiao/wtx/issues/12)) ([e51f6fd](https://github.com/snomiao/wtx/commit/e51f6fdeadc77e8873e68b5cd5025f2bcbd0b010))
+
+
+### Features
+
+* **rs:** wtx's server natively on Linux and macOS, x64 and arm64 (stage 2 of [#8](https://github.com/snomiao/wtx/issues/8)) ([#10](https://github.com/snomiao/wtx/issues/10)) ([9b3eac8](https://github.com/snomiao/wtx/commit/9b3eac82a1fddde2b4bff5479750f63b9a09e171))
+
 ## [0.3.5](https://github.com/snomiao/wtx/compare/v0.3.4...v0.3.5) (2026-12-12)
 
 
