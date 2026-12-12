@@ -65,7 +65,8 @@
 #      above holds while clients misbehave (sessions deleted and replaced,
 #      a client that reads nothing, idle connections, a body without a
 #      length over 128 MiB, objects of 100000 members, too few
-#      descriptors), within Bun.serve's bounds.
+#      descriptors, HTTP and WebSocket clients that stop reading what is
+#      sent to them), within Bun.serve's bounds.
 #
 # There is no run on a terminal (--tty): wtx writes only to its own stdout
 # and stderr, which rs/parity/drive.mjs reads through pipes, and what a
