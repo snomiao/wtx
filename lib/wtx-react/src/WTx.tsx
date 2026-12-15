@@ -44,7 +44,29 @@ export interface WTxProps {
   lightTheme?: ITheme;
   /** Wrapper className (default fills container) */
   className?: string;
+  /**
+   * Show a bottom status bar with the connection state and, for `cwd` sessions,
+   * a restart button that kills the shell and everything in it and starts a new
+   * one, for every tab attached to the session.
+   */
+  statusBar?: boolean;
 }
+
+const STATUS_BAR_HEIGHT = 24;
+
+const WS_STATUS_LABEL = {
+  connecting: "connecting…",
+  connected: "connected",
+  reconnecting: "reconnecting…",
+  ended: "session ended",
+} as const;
+
+// idle → confirm (second click required, the restart kills running programs) →
+// restarting → idle, or a failure that shows briefly before returning to idle.
+type RestartState = "idle" | "confirm" | "restarting" | "unsupported" | "failed";
+const CONFIRM_MS = 3000;
+const RESTART_TIMEOUT_MS = 10_000;
+const RESTART_ERROR_MS = 6000;
 
 // VS Code "Light Modern" terminal theme
 const defaultLightTheme: ITheme = {
@@ -121,6 +143,7 @@ export default function WTx({
   darkTheme = defaultDarkTheme,
   lightTheme = defaultLightTheme,
   className = "",
+  statusBar = false,
 }: WTxProps) {
   const getTheme = (): ITheme => (prefersDark?.matches ? darkTheme : lightTheme);
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -130,6 +153,10 @@ export default function WTx({
   const onActivityRef = useRef(onActivity);
   onActivityRef.current = onActivity;
   const wsRef = useRef<WebSocket | null>(null);
+  const termRef = useRef<Terminal | null>(null);
+  const attachUrlRef = useRef<string | null>(null);
+  const [restartState, setRestartState] = useState<RestartState>("idle");
+  const restartTimerRef = useRef<number | undefined>(undefined);
   const [wsStatus, setWsStatus] = useState<"connecting" | "connected" | "reconnecting" | "ended">(
     "connecting",
   );
@@ -164,6 +191,7 @@ export default function WTx({
         },
       });
 
+      termRef.current = term;
       const replay = new TerminalReplay(term);
 
       // Theme auto-switch
@@ -171,6 +199,7 @@ export default function WTx({
         term.options.theme = getTheme();
         if (wrapperRef.current) {
           wrapperRef.current.style.backgroundColor = getTheme()?.background ?? "#000000";
+          wrapperRef.current.style.color = getTheme()?.foreground ?? "#cccccc";
         }
         // Applying a browser theme is not terminal input. Programs can query
         // the background with OSC 11; do not inject unsolicited CSI bytes.
@@ -340,6 +369,7 @@ export default function WTx({
         ...(session && { session }),
       });
       const absUrl = `${base}?${params}`;
+      attachUrlRef.current = absUrl;
 
       term.onData((data) => {
         if (replay.acceptingInput && ws?.readyState === WebSocket.OPEN) ws.send(data);
@@ -463,6 +493,7 @@ export default function WTx({
       // Initial wrapper background
       if (wrapperRef.current) {
         wrapperRef.current.style.backgroundColor = getTheme()?.background ?? "#000000";
+        wrapperRef.current.style.color = getTheme()?.foreground ?? "#cccccc";
       }
 
       return () => {
@@ -474,6 +505,8 @@ export default function WTx({
         prefersDark?.removeEventListener("change", onThemeChange);
         ws?.close();
         setWs(null);
+        attachUrlRef.current = null;
+        termRef.current = null;
         term.dispose();
       };
     };
@@ -489,6 +522,50 @@ export default function WTx({
     };
   }, [wsUrl, cwd, session]);
 
+  useEffect(() => () => window.clearTimeout(restartTimerRef.current), []);
+
+  const showRestartState = (state: RestartState, forMs: number) => {
+    setRestartState(state);
+    window.clearTimeout(restartTimerRef.current);
+    restartTimerRef.current = window.setTimeout(() => setRestartState("idle"), forMs);
+  };
+
+  // Restarts over a short-lived second socket. The server moves this tab's
+  // existing socket to the new shell, so the terminal itself needs no reconnect.
+  const restartSession = () => {
+    if (!attachUrlRef.current) return;
+    window.clearTimeout(restartTimerRef.current);
+    setRestartState("restarting");
+    const socket = new WebSocket(`${attachUrlRef.current}&restart=1`);
+    let settled = false;
+    const settle = (error?: "unsupported" | "failed") => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeout);
+      socket.close();
+      if (error) {
+        showRestartState(error, RESTART_ERROR_MS);
+      } else {
+        setRestartState("idle");
+        termRef.current?.focus();
+      }
+    };
+    const timeout = window.setTimeout(() => settle("failed"), RESTART_TIMEOUT_MS);
+    socket.onmessage = (e) => {
+      if (typeof e.data !== "string") return;
+      let type: unknown;
+      try {
+        type = JSON.parse(e.data).type;
+      } catch {
+        return;
+      }
+      if (type === "restarted") settle();
+      // History ended without a "restarted": the server predates the feature.
+      else if (type === "replay-end") settle("unsupported");
+    };
+    socket.onerror = () => settle("failed");
+  };
+
   return (
     <div
       ref={wrapperRef}
@@ -503,7 +580,7 @@ export default function WTx({
     >
       <div
         ref={containerRef}
-        style={{ position: "absolute", inset: 0 }}
+        style={{ position: "absolute", inset: `0 0 ${statusBar ? STATUS_BAR_HEIGHT : 0}px 0` }}
         onContextMenu={(e) => e.preventDefault()}
       />
       {wsStatus !== "connected" && (
@@ -533,6 +610,67 @@ export default function WTx({
             : wsStatus === "ended"
               ? "session ended"
               : "connecting…"}
+        </div>
+      )}
+      {statusBar && (
+        <div
+          data-testid="wtx-status-bar"
+          style={{
+            position: "absolute",
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: STATUS_BAR_HEIGHT,
+            boxSizing: "border-box",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 8,
+            padding: "0 8px",
+            fontSize: 12,
+            fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+            whiteSpace: "nowrap",
+            background: "rgba(128, 128, 128, 0.15)",
+            borderTop: "1px solid rgba(128, 128, 128, 0.3)",
+          }}
+        >
+          <span style={{ opacity: 0.8, overflow: "hidden", textOverflow: "ellipsis" }}>
+            {restartState === "unsupported"
+              ? "Restart needs a newer backend: restart the webcode service"
+              : restartState === "failed"
+                ? "Restart failed"
+                : WS_STATUS_LABEL[wsStatus]}
+          </span>
+          {!session && (
+            <button
+              type="button"
+              data-testid="wtx-restart"
+              disabled={restartState === "restarting"}
+              // Keep keyboard focus in the terminal.
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                if (restartState === "confirm") restartSession();
+                else showRestartState("confirm", CONFIRM_MS);
+              }}
+              style={{
+                flexShrink: 0,
+                height: 18,
+                padding: "0 8px",
+                font: "inherit",
+                color: restartState === "confirm" ? "#fff" : "inherit",
+                background: restartState === "confirm" ? "#c72e2e" : "transparent",
+                border: "1px solid rgba(128, 128, 128, 0.5)",
+                borderRadius: 3,
+                cursor: restartState === "restarting" ? "default" : "pointer",
+              }}
+            >
+              {restartState === "confirm"
+                ? "Kill shell and restart?"
+                : restartState === "restarting"
+                  ? "Restarting…"
+                  : "Restart terminal"}
+            </button>
+          )}
         </div>
       )}
     </div>
