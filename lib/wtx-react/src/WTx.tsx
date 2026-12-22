@@ -273,6 +273,11 @@ export default function WTx({
       // Ctrl/Cmd+C: copy selection if selected, otherwise send SIGINT
       // Paste is handled natively by xterm.js via the browser paste event
       term.attachCustomKeyEventHandler((e) => {
+        // Ctrl/Cmd+Shift+PageUp/PageDown belong to the browser (move tab):
+        // returning false makes xterm skip the key without preventDefault.
+        if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === "PageUp" || e.key === "PageDown")) {
+          return false;
+        }
         if (e.type === "keydown" && (e.ctrlKey || e.metaKey) && e.key === "c") {
           if (term.hasSelection()) {
             navigator.clipboard.writeText(term.getSelection()).catch(() => {});
