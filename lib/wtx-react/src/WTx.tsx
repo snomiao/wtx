@@ -8,7 +8,8 @@
  * - OSC 11 background color query response (dark/light detection for shell programs)
  * - CJK double-width (Unicode11Addon)
  * - Clickable URLs with wrapped-URL reconstruction
- * - DOM rendering (for browser extension compatibility, e.g. 10ten Japanese Reader)
+ * - DOM rendering by default (real text, so page-reading extensions such as
+ *   10ten Japanese Reader work); `renderer="webgl"` draws on the GPU instead
  * - Auto-copy on selection, Cmd+C/V clipboard
  * - ResizeObserver for responsive fit
  * - Auto-reconnect on disconnect (2s)
@@ -21,6 +22,7 @@ import { FitAddon } from "@xterm/addon-fit";
 import { SearchAddon } from "@xterm/addon-search";
 import { Unicode11Addon } from "@xterm/addon-unicode11";
 import { WebLinksAddon } from "@xterm/addon-web-links";
+import { WebglAddon } from "@xterm/addon-webgl";
 import "@xterm/xterm/css/xterm.css";
 
 type ITheme = NonNullable<ConstructorParameters<typeof Terminal>[0]>["theme"];
@@ -50,7 +52,18 @@ export interface WTxProps {
    * one, for every tab attached to the session.
    */
   statusBar?: boolean;
+  /**
+   * "dom" (default) renders real text nodes, which page-reading extensions
+   * (e.g. 10ten Japanese Reader) need. "webgl" draws on the GPU; it is not
+   * automatically cheaper: with a large terminal and constantly redrawing
+   * output it measured ~6x the total browser CPU of "dom". Switching applies live.
+   */
+  renderer?: TerminalRenderer;
+  /** Called with the renderer actually in use (WebGL falls back to DOM if unavailable or its context is lost). */
+  onRendererChange?: (renderer: TerminalRenderer) => void;
 }
+
+export type TerminalRenderer = "webgl" | "dom";
 
 const STATUS_BAR_HEIGHT = 24;
 
@@ -144,6 +157,8 @@ export default function WTx({
   lightTheme = defaultLightTheme,
   className = "",
   statusBar = false,
+  renderer = "dom",
+  onRendererChange,
 }: WTxProps) {
   const getTheme = (): ITheme => (prefersDark?.matches ? darkTheme : lightTheme);
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -157,6 +172,35 @@ export default function WTx({
   const attachUrlRef = useRef<string | null>(null);
   const [restartState, setRestartState] = useState<RestartState>("idle");
   const restartTimerRef = useRef<number | undefined>(undefined);
+  const rendererRef = useRef(renderer);
+  rendererRef.current = renderer;
+  const onRendererChangeRef = useRef(onRendererChange);
+  onRendererChangeRef.current = onRendererChange;
+  // The WebGL addon and the terminal it was loaded on (StrictMode and
+  // reconnects create new terminals; a stale addon must not count).
+  const webglRef = useRef<{ term: Terminal; addon: WebglAddon } | null>(null);
+  /** Load or drop the WebGL addon to match the requested renderer. */
+  const applyRenderer = (term: Terminal) => {
+    if (webglRef.current && webglRef.current.term !== term) webglRef.current = null;
+    if (rendererRef.current === "webgl" && !webglRef.current) {
+      try {
+        const webgl = new WebglAddon();
+        webgl.onContextLoss(() => {
+          webgl.dispose();
+          if (webglRef.current?.addon === webgl) webglRef.current = null;
+          onRendererChangeRef.current?.("dom");
+        });
+        term.loadAddon(webgl);
+        webglRef.current = { term, addon: webgl };
+      } catch {
+        // No WebGL2 here: stay on the DOM renderer.
+      }
+    } else if (rendererRef.current === "dom" && webglRef.current) {
+      webglRef.current.addon.dispose();
+      webglRef.current = null;
+    }
+    onRendererChangeRef.current?.(webglRef.current ? "webgl" : "dom");
+  };
   const [wsStatus, setWsStatus] = useState<"connecting" | "connected" | "reconnecting" | "ended">(
     "connecting",
   );
@@ -243,6 +287,7 @@ export default function WTx({
       term.unicode.activeVersion = "11";
 
       term.open(containerRef.current!);
+      applyRenderer(term);
 
       // --- OSC 11: background color query (used by shell programs for dark/light detection) ---
       // Programs send \e]11;?\a to query background; we reply via the PTY input path (wsRef).
@@ -512,6 +557,7 @@ export default function WTx({
         setWs(null);
         attachUrlRef.current = null;
         termRef.current = null;
+        if (webglRef.current?.term === term) webglRef.current = null;
         term.dispose();
       };
     };
@@ -526,6 +572,10 @@ export default function WTx({
       cleanup?.();
     };
   }, [wsUrl, cwd, session]);
+
+  useEffect(() => {
+    if (termRef.current) applyRenderer(termRef.current);
+  }, [renderer]);
 
   useEffect(() => () => window.clearTimeout(restartTimerRef.current), []);
 
