@@ -26,6 +26,8 @@ on:
       - "wtx.mjs"
       - "package.json"
       - "bun.lock"
+      # Replay the wire fixtures with the Bun version that recorded them.
+      - ".bun-version"
       - ".github/workflows/rust-npm-release.yml"
   workflow_dispatch:
     inputs:
