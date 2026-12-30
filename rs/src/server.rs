@@ -146,6 +146,7 @@ pub fn js_max(a: f64, b: f64) -> f64 {
 pub struct ReplayBuffer {
     pub chunks: std::collections::VecDeque<Vec<u8>>,
     pub bytes: usize,
+    pub modes: Option<ReplayModes>,
 }
 
 impl ReplayBuffer {
@@ -155,6 +156,7 @@ impl ReplayBuffer {
         while self.bytes > MAX_BUFFER_BYTES && self.chunks.len() > 1 {
             if let Some(first) = self.chunks.pop_front() {
                 self.bytes -= first.len();
+                self.modes.get_or_insert_with(ReplayModes::default).discard(&first);
             }
         }
     }
@@ -162,6 +164,57 @@ impl ReplayBuffer {
     /// The chunks joined, as `/sessions/:key/buffer` and `/summary` take them.
     pub fn merged(&self) -> Vec<u8> {
         self.chunks.iter().flatten().copied().collect()
+    }
+}
+
+/// src/replay-modes.ts. The input modes immediately before the oldest
+/// retained chunk, including a control sequence split at the boundary.
+#[derive(Debug, Default, Clone)]
+pub struct ReplayModes {
+    screen: u16,
+    tracking: u16,
+    encoding: u16,
+    partial: Vec<u8>,
+}
+
+impl ReplayModes {
+    fn discard(&mut self, bytes: &[u8]) {
+        for &b in bytes {
+            match (self.partial.len(), b) {
+                (_, 0x1b) => {
+                    self.partial.clear();
+                    self.partial.push(b);
+                }
+                (0, _) => {}
+                (1, b'c') => *self = Self::default(),
+                (1, b'[') | (2, b'?') => self.partial.push(b),
+                (3..=127, b'0'..=b'9' | b';') => self.partial.push(b),
+                (3.., b'h' | b'l') => {
+                    for field in self.partial[3..].split(|&v| v == b';') {
+                        let Ok(mode) = std::str::from_utf8(field).unwrap().parse::<u16>() else { continue };
+                        let value = if b == b'h' { mode } else { 0 };
+                        match mode {
+                            47 | 1047 | 1049 => self.screen = value,
+                            9 | 1000 | 1002 | 1003 => self.tracking = value,
+                            1006 | 1016 => self.encoding = value,
+                            _ => {}
+                        }
+                    }
+                    self.partial.clear();
+                }
+                _ => self.partial.clear(),
+            }
+        }
+    }
+
+    pub fn prefix(&self) -> Vec<u8> {
+        let modes = [self.screen, self.tracking, self.encoding]
+            .into_iter().filter(|&v| v != 0).map(|v| v.to_string()).collect::<Vec<_>>();
+        let mut prefix = if modes.is_empty() { Vec::new() } else {
+            format!("\x1b[?{}h", modes.join(";")).into_bytes()
+        };
+        prefix.extend_from_slice(&self.partial);
+        prefix
     }
 }
 
@@ -486,6 +539,25 @@ mod tests {
     use super::*;
     use crate::testdata::{self, bytes, double, list, shown, text};
     use serde_json::Value;
+
+    #[test]
+    fn replay_keeps_input_modes_across_eviction_and_resets() {
+        let mut buffer = ReplayBuffer::default();
+        buffer.push(b"\x1b[?1049h\x1b[?1000;1002;1003;10".to_vec());
+        assert!(buffer.modes.is_none());
+        let mut tail = b"06h".to_vec();
+        tail.resize(MAX_BUFFER_BYTES, b'.');
+        buffer.push(tail.clone());
+        assert_eq!(buffer.modes.as_ref().unwrap().prefix(), b"\x1b[?1049h\x1b[?1000;1002;1003;10");
+        assert_eq!(buffer.merged(), tail);
+        buffer.push(b"\x1b[?1002;1016;47l".to_vec());
+        assert_eq!(buffer.modes.as_ref().unwrap().prefix(), b"\x1b[?1049;1003;1006h");
+        buffer.push(vec![0; MAX_BUFFER_BYTES]);
+        assert!(buffer.modes.as_ref().unwrap().prefix().is_empty());
+        let mut modes = ReplayModes::default();
+        modes.discard(b"\x1b[?9;1016;1047h\x1bc");
+        assert!(modes.prefix().is_empty());
+    }
 
     #[test]
     fn session_names_are_the_typescripts() {

@@ -38,6 +38,7 @@ export function Terminal() {
 | `darkTheme` | `ITheme` | – | ダークテーマ override（xterm.js の Theme 型） |
 | `lightTheme` | `ITheme` | – | ライトテーマ override |
 | `className` | `string` | – | ラッパー div の className（デフォルトはコンテナいっぱい） |
+| `statusBar` | `boolean` | – | 下部ステータスバーを表示（接続状態と、`cwd` セッションでは再起動ボタン） |
 
 ## デフォルトテーマ
 

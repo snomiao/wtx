@@ -14,6 +14,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { homedir, hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ServerWebSocket } from "bun";
+import { ReplayModes } from "./replay-modes";
 
 /**
  * Base directory under which `/status/:owner/:repo` resolves to
@@ -355,6 +356,7 @@ interface Session {
   pty: PtyHandle;
   buffer: Uint8Array[];
   bufferBytes: number;
+  replayModes?: ReplayModes;
   clients: Set<ServerWebSocket<WSData>>;
   cols: number;
   rows: number;
@@ -453,11 +455,37 @@ export function hasSession(sessionKey: string): boolean {
   return sessions.has(sessionKey);
 }
 
+/**
+ * Replace a session's process with a fresh one, keeping its key and moving every
+ * attached tab across. Their sockets stay open, so tabs need no reconnect: RIS
+ * wipes the old screen, scrollback and modes, and the new shell draws from there.
+ * It is sent outside the replay buffer so a later attach doesn't replay a reset.
+ *
+ * `cwd` is the directory the session was opened for, not `session.cwd`: that
+ * follows `cd` via OSC 7 and on Windows holds an MSYS path the PTY can't spawn in.
+ */
+function restartSession(sessionKey: string, session: Session, cwd: string): Session {
+  const clients = [...session.clients];
+  // The dying PTY must not print "[session ended]" over the new shell.
+  session.clients.clear();
+  // Its PTY is already gone; createSession would otherwise kill it again.
+  if ((session as any)._exited) sessions.delete(sessionKey);
+  const next = createSession(sessionKey, session.cmd, session.cols, session.rows, cwd);
+  const reset = new TextEncoder().encode("\x1bc");
+  for (const client of clients) {
+    next.clients.add(client);
+    client.send(reset);
+  }
+  return next;
+}
+
 function bufferPush(session: Session, chunk: Uint8Array) {
   session.buffer.push(chunk);
   session.bufferBytes += chunk.length;
   while (session.bufferBytes > MAX_BUFFER_BYTES && session.buffer.length > 1) {
-    session.bufferBytes -= session.buffer.shift()!.length;
+    const discarded = session.buffer.shift()!;
+    session.bufferBytes -= discarded.length;
+    (session.replayModes ??= new ReplayModes()).discard(discarded);
   }
 }
 
@@ -878,6 +906,13 @@ export function startTerminalWS() {
         // Get or create session
         let session = sessions.get(sessionKey);
 
+        // ?restart=1 restarts a cwd-based session. It's a connection parameter
+        // rather than a message so an older server just attaches: unknown
+        // messages get written to the shell's stdin. Named sessions are excluded
+        // because their command may be an agent the caller alone can respawn.
+        const restart = params.get("restart") === "1" && !explicitSession;
+        if (restart && session) session = restartSession(sessionKey, session, cwd);
+
         // If session exited and this is a cwd-based session, replace it with a fresh one
         if (session && (session as any)._exited && !explicitSession) {
           console.log(`[term] session ${sessionKey} exited, creating fresh session`);
@@ -906,12 +941,19 @@ export function startTerminalWS() {
           }
         }
 
+        if (restart) ws.send(JSON.stringify({ type: "restarted" }));
+
         // Add client to session
         session.clients.add(ws);
 
         // Mark history so the browser does not answer stale terminal queries
         // back into the currently running application during reconnect.
-        ws.send(JSON.stringify({ type: "replay-start" }));
+        const modes = session.replayModes;
+        ws.send(JSON.stringify({ type: "replay-start", modesRestored: modes ? true : undefined }));
+        // Binary PTY output to the attaching client only. Keep the raw buffer,
+        // other clients and the program's stdin untouched.
+        const prefix = modes?.prefix();
+        if (prefix) ws.send(new TextEncoder().encode(prefix));
         for (const chunk of session.buffer) {
           ws.send(chunk);
         }
