@@ -26,12 +26,15 @@ test("new replay resets modes and cannot be unlocked by an older completion", as
   try {
     await new Promise<void>(resolve => term.write("\x1b[?1003h", resolve));
     expect(term.modes.mouseTrackingMode).toBe("any");
-    replay.begin(); replay.end(); replay.begin();
+    let completed = 0;
+    replay.begin(); replay.end(() => completed++); replay.begin();
     await new Promise<void>(resolve => term.write("", resolve));
     expect(replay.acceptingInput).toBe(false);
+    expect(completed).toBe(0);
     expect(term.modes.mouseTrackingMode).toBe("none");
-    replay.end();
+    replay.end(() => completed++);
     await new Promise<void>(resolve => term.write("", resolve));
     expect(replay.acceptingInput).toBe(true);
+    expect(completed).toBe(1);
   } finally { term.dispose(); }
 });

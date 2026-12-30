@@ -937,7 +937,18 @@ impl Server {
             }
         };
         self.sessions[id].clients.push(client);
-        self.send(world, client, Frame::Text("{\"type\":\"replay-start\"}".into()));
+        let prefix = self.sessions[id].buffer.modes.as_ref().map(|m| m.prefix());
+        let start = if prefix.is_some() {
+            "{\"type\":\"replay-start\",\"modesRestored\":true}"
+        } else {
+            "{\"type\":\"replay-start\"}"
+        };
+        self.send(world, client, Frame::Text(start.into()));
+        if let Some(bytes) = prefix {
+            if !bytes.is_empty() {
+                self.send(world, client, Frame::Binary(bytes));
+            }
+        }
         for chunk in self.sessions[id].buffer.chunks.clone() {
             self.send(world, client, Frame::Binary(chunk));
         }

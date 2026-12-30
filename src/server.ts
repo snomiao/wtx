@@ -14,6 +14,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { homedir, hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ServerWebSocket } from "bun";
+import { ReplayModes } from "./replay-modes";
 
 /**
  * Base directory under which `/status/:owner/:repo` resolves to
@@ -355,6 +356,7 @@ interface Session {
   pty: PtyHandle;
   buffer: Uint8Array[];
   bufferBytes: number;
+  replayModes?: ReplayModes;
   clients: Set<ServerWebSocket<WSData>>;
   cols: number;
   rows: number;
@@ -481,7 +483,9 @@ function bufferPush(session: Session, chunk: Uint8Array) {
   session.buffer.push(chunk);
   session.bufferBytes += chunk.length;
   while (session.bufferBytes > MAX_BUFFER_BYTES && session.buffer.length > 1) {
-    session.bufferBytes -= session.buffer.shift()!.length;
+    const discarded = session.buffer.shift()!;
+    session.bufferBytes -= discarded.length;
+    (session.replayModes ??= new ReplayModes()).discard(discarded);
   }
 }
 
@@ -944,7 +948,12 @@ export function startTerminalWS() {
 
         // Mark history so the browser does not answer stale terminal queries
         // back into the currently running application during reconnect.
-        ws.send(JSON.stringify({ type: "replay-start" }));
+        const modes = session.replayModes;
+        ws.send(JSON.stringify({ type: "replay-start", modesRestored: modes ? true : undefined }));
+        // Binary PTY output to the attaching client only. Keep the raw buffer,
+        // other clients and the program's stdin untouched.
+        const prefix = modes?.prefix();
+        if (prefix) ws.send(new TextEncoder().encode(prefix));
         for (const chunk of session.buffer) {
           ws.send(chunk);
         }

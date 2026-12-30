@@ -40,6 +40,8 @@ export interface WTxProps {
   initialCmd?: string;
   /** Called whenever the terminal receives output from the server */
   onActivity?: () => void;
+  /** Called once xterm has parsed a reconnect, including restored input modes. */
+  onReplayEnd?: (term: Terminal, info: { bytes: number; modesRestored: boolean }) => void;
   /** Override the dark theme (defaults to VS Code Dark Modern) */
   darkTheme?: ITheme;
   /** Override the light theme (defaults to VS Code Light Modern) */
@@ -153,6 +155,7 @@ export default function WTx({
   onCwdChange,
   initialCmd,
   onActivity,
+  onReplayEnd,
   darkTheme = defaultDarkTheme,
   lightTheme = defaultLightTheme,
   className = "",
@@ -167,6 +170,8 @@ export default function WTx({
   onCwdChangeRef.current = onCwdChange;
   const onActivityRef = useRef(onActivity);
   onActivityRef.current = onActivity;
+  const onReplayEndRef = useRef(onReplayEnd);
+  onReplayEndRef.current = onReplayEnd;
   const wsRef = useRef<WebSocket | null>(null);
   const termRef = useRef<Terminal | null>(null);
   const attachUrlRef = useRef<string | null>(null);
@@ -461,6 +466,7 @@ export default function WTx({
       const connect = () => {
         if (disposed) return;
         const newWs = new WebSocket(absUrl);
+        let history: { bytes: number; modesRestored: boolean } | undefined;
         setWs(newWs);
         newWs.binaryType = "arraybuffer";
 
@@ -477,8 +483,19 @@ export default function WTx({
           if (typeof e.data === "string") {
             try {
               const msg = JSON.parse(e.data);
-              if (msg.type === "replay-start") { replay.begin(); return; }
-              if (msg.type === "replay-end") { replay.end(); return; }
+              if (msg.type === "replay-start") {
+                history = { bytes: 0, modesRestored: msg.modesRestored === true };
+                replay.begin();
+                return;
+              }
+              if (msg.type === "replay-end") {
+                const info = history;
+                history = undefined;
+                replay.end(() => {
+                  if (!disposed && info && ws === newWs) onReplayEndRef.current?.(term, info);
+                });
+                return;
+              }
               if (msg.type === "pong") {
                 if (pongTimer) window.clearTimeout(pongTimer);
                 pongTimer = undefined;
@@ -499,6 +516,7 @@ export default function WTx({
             }
             term.write(e.data);
           } else {
+            if (history) history.bytes += e.data.byteLength;
             term.write(e.data instanceof ArrayBuffer ? new Uint8Array(e.data) : e.data);
           }
         };

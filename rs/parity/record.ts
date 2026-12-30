@@ -111,6 +111,7 @@ writeFileSync(join(work, "terminal.mjs"), transpiler.transformSync(terminalSourc
 const { Terminal } = await import(join(work, "terminal.mjs"));
 
 let serverSource = readFileSync(join(root, "src/server.ts"), "utf8");
+serverSource = patch(serverSource, 'from "./replay-modes"', `from ${JSON.stringify(join(root, "src/replay-modes.ts"))}`);
 const R = "globalThis.__wtxRecord";
 serverSource = patch(serverSource, 'require("bun-pty")', `${R}.ptyModule`);
 serverSource = patch(serverSource, "hostname()", `${R}.hostname`, 2);

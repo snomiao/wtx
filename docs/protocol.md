@@ -103,9 +103,11 @@ PTY 出力中の特定 VT クエリに対し、サーバーが xterm.js を待�
 
 ## バッファ仕様
 
-- セッションごとに **1 MB** の replay buffer
+- セッションごとに **1 MiB** の replay buffer
 - PTY 出力を全て蓄積、上限超過時は古い chunk から FIFO で破棄
-- 新規 attach 時に buffer 全体を順次送信
+- 古い chunk を破棄する際に、残った履歴の先頭で有効な代替画面、マウス追跡方式、座標形式と、途中まで読み取った制御列を保持
+- 新規 attach 時には `replay-start`、必要なモードの復元用バイナリ、履歴、`replay-end` の順に送信。履歴の切り詰め後は `replay-start` に `modesRestored: true` を付与
+- 復元用バイナリは新しい接続にのみ送信。既存の接続、PTY の標準入力、HTTP の生バッファには影響しない
 - バックプレッシャー検出時（`ws.send()` が `< 0`）はその chunk をスキップ（クライアントが追いつき次第 buffer replay で復旧）
 
 ## クライアント実装の最小例
